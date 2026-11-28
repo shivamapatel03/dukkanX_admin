@@ -1,0 +1,180 @@
+import crypto from "crypto";
+import { describe, it, expect } from "vitest";
+import * as OTPAuth from "otpauth";
+import {
+  hashPassword,
+  verifyPassword,
+  signAdminAccessToken,
+  verifyAdminAccessToken,
+  signOwnerAccessToken,
+  verifyOwnerAccessToken,
+  createTotpSecret,
+  verifyTotpCode,
+  verifyHmacSha256Signature,
+  generateNumericOtp,
+} from "@/server/auth/crypto";
+import { hasPermission, DEFAULT_ROLE_DEFINITIONS } from "@/server/auth/permissions";
+import { checkRateLimit, resetRateLimit } from "@/server/auth/rate-limit";
+import * as schema from "@/server/db/schema";
+import { buildOpenApiSpec } from "@/server/openapi/spec";
+import { getOtpConfigStatus } from "@/server/integrations/otp";
+import { maskEmailAddress } from "@/server/services/admin-email-otp.service";
+
+describe("DukaanX Security & RBAC", () => {
+  it("hashes and verifies admin passwords securely", async () => {
+    const hash = await hashPassword("SuperSecret!2026");
+    expect(hash).not.toBe("SuperSecret!2026");
+    expect(await verifyPassword("SuperSecret!2026", hash)).toBe(true);
+    expect(await verifyPassword("WrongPassword", hash)).toBe(false);
+  }, 15_000);
+
+  it("signs and verifies Admin & Owner JWT tokens without cross-acceptance", async () => {
+    const adminToken = await signAdminAccessToken({
+      sub: "admin-123",
+      email: "admin@dukaanx.in",
+      roleSlug: "super_admin",
+      permissions: ["overview.read"],
+    });
+    const decodedAdmin = await verifyAdminAccessToken(adminToken);
+    expect(decodedAdmin.sub).toBe("admin-123");
+    expect(decodedAdmin.roleSlug).toBe("super_admin");
+
+    const ownerToken = await signOwnerAccessToken({
+      sub: "owner-456",
+      ownerCode: "DX-OWN-123456",
+      mobile: "+919876543210",
+    });
+    const decodedOwner = await verifyOwnerAccessToken(ownerToken);
+    expect(decodedOwner.sub).toBe("owner-456");
+
+    // Cross-verification must fail
+    await expect(verifyAdminAccessToken(ownerToken)).rejects.toThrow();
+    await expect(verifyOwnerAccessToken(adminToken)).rejects.toThrow();
+  });
+
+  it("generates and validates TOTP MFA codes", () => {
+    const { secretBase32 } = createTotpSecret("admin@dukaanx.in");
+    const totp = new OTPAuth.TOTP({
+      issuer: "DukaanX Admin",
+      algorithm: "SHA1",
+      digits: 6,
+      period: 30,
+      secret: OTPAuth.Secret.fromBase32(secretBase32),
+    });
+    const validCode = totp.generate();
+    expect(verifyTotpCode(secretBase32, validCode)).toBe(true);
+    expect(verifyTotpCode(secretBase32, "000000")).toBe(false);
+  });
+
+  it("verifies Razorpay HMAC-SHA256 signatures safely", () => {
+    const secret = "rzp_test_secret_key";
+    const payload = "order_ABC123|pay_XYZ789";
+    const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+
+    expect(verifyHmacSha256Signature(payload, sig, secret)).toBe(true);
+    expect(verifyHmacSha256Signature(payload, "tampered", secret)).toBe(false);
+    expect(verifyHmacSha256Signature("order_ABC123|pay_OTHER", sig, secret)).toBe(false);
+  });
+
+  it("enforces role-based permissions strictly across the 4 admin roles", () => {
+    expect(
+      hasPermission("support_admin", DEFAULT_ROLE_DEFINITIONS.support_admin.permissions, "support.write")
+    ).toBe(true);
+    expect(
+      hasPermission("support_admin", DEFAULT_ROLE_DEFINITIONS.support_admin.permissions, "payments.refund")
+    ).toBe(false);
+    expect(
+      hasPermission("support_admin", DEFAULT_ROLE_DEFINITIONS.support_admin.permissions, "admins.manage")
+    ).toBe(false);
+
+    expect(
+      hasPermission("finance_admin", DEFAULT_ROLE_DEFINITIONS.finance_admin.permissions, "payments.refund")
+    ).toBe(true);
+    expect(
+      hasPermission("finance_admin", DEFAULT_ROLE_DEFINITIONS.finance_admin.permissions, "notifications.send")
+    ).toBe(false);
+
+    expect(
+      hasPermission("marketing_admin", DEFAULT_ROLE_DEFINITIONS.marketing_admin.permissions, "notifications.send")
+    ).toBe(true);
+    expect(
+      hasPermission("marketing_admin", DEFAULT_ROLE_DEFINITIONS.marketing_admin.permissions, "owners.delete")
+    ).toBe(false);
+
+    expect(hasPermission("super_admin", [], "admins.manage")).toBe(true);
+  });
+
+  it("applies sliding-window rate limiting and numeric OTP generation", () => {
+    const key = `test-rate-${Date.now()}`;
+    resetRateLimit(key);
+    expect(checkRateLimit(key, 2, 60_000).allowed).toBe(true);
+    expect(checkRateLimit(key, 2, 60_000).allowed).toBe(true);
+    expect(checkRateLimit(key, 2, 60_000).allowed).toBe(false);
+
+    const otp = generateNumericOtp(6);
+    expect(otp).toMatch(/^\d{6}$/);
+  });
+
+  it("keeps retail POS data strictly offline (no retail tables in Neon schema)", () => {
+    const schemaKeys = Object.keys(schema).map((k) => k.toLowerCase());
+    for (const forbidden of ["products", "invoices", "bills", "customers", "inventory", "stock"]) {
+      expect(schemaKeys.some((k) => k.includes(forbidden))).toBe(false);
+    }
+  });
+
+  it("documents all required Android /api/v1/* and Admin endpoints in OpenAPI spec", () => {
+    const spec = buildOpenApiSpec();
+    const paths = Object.keys(spec.paths);
+    const requiredPaths = [
+      "/api/v1/auth/send-otp",
+      "/api/v1/auth/verify-otp",
+      "/api/v1/auth/refresh",
+      "/api/v1/auth/logout",
+      "/api/v1/owner/profile",
+      "/api/v1/owner/account-status",
+      "/api/v1/shops",
+      "/api/v1/shops/current",
+      "/api/v1/subscription/plans",
+      "/api/v1/subscription/current",
+      "/api/v1/subscription/create-order",
+      "/api/v1/subscription/verify-payment",
+      "/api/v1/subscription/payment-history",
+      "/api/v1/devices/register",
+      "/api/v1/devices/fcm-token",
+      "/api/v1/devices/current",
+      "/api/v1/notifications",
+      "/api/v1/notifications/{id}/read",
+      "/api/v1/support/tickets",
+      "/api/v1/support/tickets/{id}",
+      "/api/v1/support/tickets/{id}/replies",
+      "/api/v1/app/config",
+      "/api/admin/auth/login",
+      "/api/admin/dashboard/overview",
+      "/api/admin/owners",
+      "/api/admin/subscriptions",
+      "/api/admin/payments",
+      "/api/admin/notifications/send",
+      "/api/admin/devices",
+      "/api/admin/support",
+      "/api/admin/coupons",
+      "/api/admin/activity-logs",
+    ];
+    for (const reqPath of requiredPaths) {
+      expect(paths).toContain(reqPath);
+    }
+    expect(paths).toContain("/api/v1/auth/send-email-otp");
+    expect(paths).toContain("/api/v1/auth/verify-email-otp");
+    expect(paths).toContain("/api/v1/owner/email/send-otp");
+    expect(paths).toContain("/api/v1/owner/email/verify-otp");
+    expect(paths).toContain("/api/admin/auth/email-otp/send");
+    expect(paths).toContain("/api/admin/auth/email-otp/verify");
+    expect(paths).toContain("/api/admin/email-otp-logs");
+  });
+
+  it("includes admin email OTP & delivery log tables and masks emails safely", () => {
+    expect(schema.adminEmailOtps).toBeDefined();
+    expect(schema.emailDeliveryLogs).toBeDefined();
+    expect(maskEmailAddress("admin@dukaanx.in")).toBe("ad***@dukaanx.in");
+    expect(getOtpConfigStatus().provider).toBeTypeOf("string");
+  });
+});

@@ -1,4 +1,4 @@
-import { eq, and, inArray, isNull, desc, lt, or, sql } from "drizzle-orm";
+import { eq, and, inArray, isNull, desc, lt, sql } from "drizzle-orm";
 import { getDb } from "@/server/db";
 import {
   shopOwners,
@@ -25,25 +25,10 @@ export type AudienceType =
 
 export type NotificationChannels = "push" | "email" | "both";
 
-function normalizeMobileVariants(raw: string): string[] {
-  const cleaned = raw.replace(/[\s()-]/g, "").trim();
-  if (!cleaned) return [];
-  const digits = cleaned.replace(/^\+/, "");
-  const variants = new Set<string>([cleaned, digits]);
-  if (digits.length === 10) {
-    variants.add(`+91${digits}`);
-  } else if (digits.length === 12 && digits.startsWith("91")) {
-    variants.add(digits.slice(2));
-    variants.add(`+${digits}`);
-  }
-  return Array.from(variants);
-}
-
 export async function resolveAudienceOwnerIds(
   audienceType: AudienceType,
   explicitOwnerIds: string[] = [],
-  targetEmails: string[] = [],
-  targetMobiles: string[] = []
+  targetEmails: string[] = []
 ): Promise<string[]> {
   const db = getDb();
   const matchedIds = new Set<string>();
@@ -129,23 +114,14 @@ export async function resolveAudienceOwnerIds(
     }
   }
 
-  // Also resolve any owners matched by direct mobile numbers or emails
+  // Also resolve any owners matched by direct email addresses
   const normalizedEmails = targetEmails.map((e) => e.toLowerCase().trim()).filter(Boolean);
-  const mobileVariants = targetMobiles.flatMap(normalizeMobileVariants);
 
-  if (normalizedEmails.length > 0 || mobileVariants.length > 0) {
-    const contactConditions = [];
-    if (normalizedEmails.length > 0) {
-      contactConditions.push(inArray(shopOwners.email, normalizedEmails));
-    }
-    if (mobileVariants.length > 0) {
-      contactConditions.push(inArray(shopOwners.fullMobile, mobileVariants));
-      contactConditions.push(inArray(shopOwners.mobileNumber, mobileVariants));
-    }
+  if (normalizedEmails.length > 0) {
     const contactMatches = await db
       .select({ id: shopOwners.id })
       .from(shopOwners)
-      .where(and(isNull(shopOwners.deletedAt), or(...contactConditions)!));
+      .where(and(isNull(shopOwners.deletedAt), inArray(shopOwners.email, normalizedEmails)));
     for (const m of contactMatches) matchedIds.add(m.id);
   }
 
@@ -180,15 +156,13 @@ export async function previewNotificationAudience(
   audienceType: AudienceType,
   explicitOwnerIds: string[] = [],
   targetEmails: string[] = [],
-  targetMobiles: string[] = [],
   channels: NotificationChannels = "both"
 ) {
   const db = getDb();
   const ownerIds = await resolveAudienceOwnerIds(
     audienceType,
     explicitOwnerIds,
-    targetEmails,
-    targetMobiles
+    targetEmails
   );
   const resolvedEmails = await resolveRecipientEmails(ownerIds, targetEmails);
 
@@ -199,7 +173,6 @@ export async function previewNotificationAudience(
             id: shopOwners.id,
             ownerCode: shopOwners.ownerCode,
             fullName: shopOwners.fullName,
-            fullMobile: shopOwners.fullMobile,
             email: shopOwners.email,
           })
           .from(shopOwners)
@@ -253,8 +226,7 @@ export async function dispatchNotificationCampaign(campaignId: string) {
   const ownerIds = await resolveAudienceOwnerIds(
     campaign.audienceType as AudienceType,
     campaign.targetOwnerIds,
-    campaign.targetEmails,
-    campaign.targetMobiles
+    campaign.targetEmails
   );
   const resolvedEmails = await resolveRecipientEmails(ownerIds, campaign.targetEmails);
 

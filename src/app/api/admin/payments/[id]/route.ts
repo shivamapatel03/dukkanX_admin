@@ -17,7 +17,7 @@ export async function GET(
         payment: paymentTransactions,
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
-        ownerMobile: shopOwners.fullMobile,
+        ownerEmail: shopOwners.email,
         planName: subscriptionPlans.name,
       })
       .from(paymentTransactions)
@@ -34,7 +34,7 @@ export async function GET(
       ...row.payment,
       ownerCode: row.ownerCode,
       ownerName: row.ownerName,
-      ownerMobile: row.ownerMobile,
+      ownerEmail: row.ownerEmail,
       planName: row.planName,
     });
   } catch (error) {

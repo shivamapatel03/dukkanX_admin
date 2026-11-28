@@ -294,7 +294,7 @@ export default function OwnerDetailsPage() {
         <>
           <PageHeader
             title={`${detail.owner.fullName} (${detail.owner.ownerCode})`}
-            subtitle={`${detail.owner.fullMobile ? `Mobile: ${detail.owner.fullMobile}` : `Email: ${detail.owner.email || "—"}`} · Registered ${formatDate(detail.owner.registeredAt)}`}
+            subtitle={`Email: ${detail.owner.email || "—"} · Registered ${formatDate(detail.owner.registeredAt)}`}
             actions={
               <>
                 <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
@@ -345,10 +345,6 @@ export default function OwnerDetailsPage() {
                 <div className="flex justify-between">
                   <dt className="text-[var(--dx-text-secondary)]">Full Name</dt>
                   <dd className="text-[var(--dx-text-primary)] font-medium">{detail.owner.fullName}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="text-[var(--dx-text-secondary)]">Mobile Number</dt>
-                  <dd className="text-[var(--dx-text-primary)]">{detail.owner.fullMobile || "—"}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-[var(--dx-text-secondary)]">Email</dt>

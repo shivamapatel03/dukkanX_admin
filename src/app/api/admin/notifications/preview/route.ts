@@ -21,7 +21,6 @@ const previewSchema = z.object({
   channels: z.enum(["push", "email", "both"]).default("both"),
   targetOwnerIds: z.array(z.string().uuid()).default([]),
   targetEmails: z.array(z.string().email().max(255)).default([]),
-  targetMobiles: z.array(z.string().min(7).max(20)).default([]),
 });
 
 export async function POST(request: Request) {
@@ -34,7 +33,6 @@ export async function POST(request: Request) {
       input.audienceType as AudienceType,
       input.targetOwnerIds,
       input.targetEmails,
-      input.targetMobiles,
       input.channels as NotificationChannels
     );
     return apiOk(preview);

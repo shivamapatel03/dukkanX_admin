@@ -40,7 +40,7 @@ export async function GET(request: Request) {
           ilike(paymentTransactions.razorpayOrderId, pat),
           ilike(shopOwners.fullName, pat),
           ilike(shopOwners.ownerCode, pat),
-          ilike(shopOwners.fullMobile, pat)
+          ilike(shopOwners.email, pat)
         )!
       );
     }
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
         payment: paymentTransactions,
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
-        ownerMobile: shopOwners.fullMobile,
+        ownerEmail: shopOwners.email,
         planName: subscriptionPlans.name,
         planCode: subscriptionPlans.code,
       })
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
       ownerId: r.payment.ownerId,
       ownerCode: r.ownerCode,
       ownerName: r.ownerName,
-      ownerMobile: r.ownerMobile,
+      ownerEmail: r.ownerEmail,
       subscriptionId: r.payment.subscriptionId,
       planName: r.planName,
       planCode: r.planCode,

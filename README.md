@@ -11,7 +11,7 @@ Private Super Admin web console and central REST API backend for **DukaanX**, an
 
 - **Web & API:** Next.js App Router, TypeScript, Tailwind CSS
 - **Database:** Neon PostgreSQL + Drizzle ORM (`src/server/db/schema.ts`)
-- **Integrations:** Razorpay (orders, HMAC signature verification, webhooks, refunds), Firebase Admin SDK (FCM push notifications), Mobile OTP (`msg91` / `twilio` / dev `console`), SMTP Transactional Email (`nodemailer`), TOTP MFA (`otpauth`).
+- **Integrations:** Razorpay (orders, HMAC signature verification, webhooks, refunds), Firebase Admin SDK (FCM push notifications), SMTP Transactional Email & Email OTP (`nodemailer`), TOTP MFA (`otpauth`).
 
 ## Setup & Database Migration
 

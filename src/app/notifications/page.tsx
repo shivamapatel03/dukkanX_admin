@@ -42,7 +42,6 @@ interface OwnerOption {
   id: string;
   ownerCode: string;
   fullName: string;
-  mobileNumber: string | null;
   email: string | null;
   shopName: string;
 }
@@ -68,7 +67,6 @@ export default function NotificationsPage() {
   const [channels, setChannels] = useState<"push" | "email" | "both">("both");
   const [audienceType, setAudienceType] = useState("all_owners");
   const [selectedOwnerIds, setSelectedOwnerIds] = useState<string[]>([]);
-  const [directMobilesInput, setDirectMobilesInput] = useState("");
   const [directEmailsInput, setDirectEmailsInput] = useState("");
   const [ownerSearch, setOwnerSearch] = useState("");
   const [deliveryMode, setDeliveryMode] = useState<"now" | "schedule">("now");
@@ -80,7 +78,7 @@ export default function NotificationsPage() {
     recipientOwnerCount: number;
     activeDeviceTokenCount: number;
     targetEmailCount: number;
-    sampleOwners: { id: string; ownerCode: string; fullName: string; fullMobile: string; email: string | null }[];
+    sampleOwners: { id: string; ownerCode: string; fullName: string; email: string | null }[];
     sampleEmails: string[];
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -122,7 +120,6 @@ export default function NotificationsPage() {
     e.preventDefault();
     setError(null);
     const targetEmails = parseListInput(directEmailsInput);
-    const targetMobiles = parseListInput(directMobilesInput);
 
     try {
       const preview = await adminFetch<NonNullable<typeof previewInfo>>(
@@ -135,7 +132,6 @@ export default function NotificationsPage() {
             targetOwnerIds:
               audienceType === "individual" || audienceType === "custom" ? selectedOwnerIds : [],
             targetEmails,
-            targetMobiles,
           }),
         }
       );
@@ -150,7 +146,6 @@ export default function NotificationsPage() {
     setSubmitting(true);
     setError(null);
     const targetEmails = parseListInput(directEmailsInput);
-    const targetMobiles = parseListInput(directMobilesInput);
 
     try {
       const endpoint =
@@ -171,7 +166,6 @@ export default function NotificationsPage() {
           targetOwnerIds:
             audienceType === "individual" || audienceType === "custom" ? selectedOwnerIds : [],
           targetEmails,
-          targetMobiles,
           ...(deliveryMode === "schedule" && scheduledFor
             ? { scheduledFor: new Date(scheduledFor).toISOString() }
             : {}),
@@ -183,7 +177,6 @@ export default function NotificationsPage() {
       setMessage("");
       setImageUrl("");
       setSelectedOwnerIds([]);
-      setDirectMobilesInput("");
       setDirectEmailsInput("");
       await loadData();
     } catch (err) {
@@ -219,7 +212,6 @@ export default function NotificationsPage() {
       !q ||
       o.fullName.toLowerCase().includes(q) ||
       o.ownerCode.toLowerCase().includes(q) ||
-      (o.mobileNumber || "").includes(q) ||
       (o.email && o.email.toLowerCase().includes(q)) ||
       o.shopName.toLowerCase().includes(q)
     );
@@ -239,7 +231,7 @@ export default function NotificationsPage() {
     <AdminShell>
       <PageHeader
         title="Notification Centre (Push & Email)"
-        subtitle="Send targeted or bulk FCM push notifications and emails by owner audience, mobile number, or email address"
+        subtitle="Send targeted or bulk FCM push notifications and emails by owner audience or email address"
       />
 
       {error && <ErrorBanner message={error} />}
@@ -365,7 +357,7 @@ export default function NotificationsPage() {
                 <option value="yearly_users">Bulk: Yearly Plan Users</option>
                 <option value="trial_users">Bulk: Trial Users</option>
                 <option value="inactive_users">Bulk: Inactive Users (14+ days)</option>
-                <option value="individual">Individual Owner (Pick / Number / Email)</option>
+                <option value="individual">Individual Owner (Pick or Enter Email)</option>
                 <option value="custom">Custom Selected Audience</option>
               </Select>
             </div>
@@ -375,7 +367,7 @@ export default function NotificationsPage() {
                 <Input
                   value={ownerSearch}
                   onChange={(e) => setOwnerSearch(e.target.value)}
-                  placeholder="Search by name, mobile number, email, or shop..."
+                  placeholder="Search by name, email address, or shop..."
                 />
                 <div className="max-h-36 overflow-y-auto space-y-1">
                   {filteredOwners.map((o) => {
@@ -390,7 +382,7 @@ export default function NotificationsPage() {
                             {o.fullName} ({o.ownerCode})
                           </div>
                           <div className="truncate text-[10px] text-[var(--dx-text-secondary)]">
-                            {o.mobileNumber || "—"} {o.email ? `· ${o.email}` : "· No email"}
+                            {o.email || "No email"} · {o.shopName}
                           </div>
                         </div>
                         <input
@@ -409,20 +401,10 @@ export default function NotificationsPage() {
               </div>
             )}
 
-            {/* Direct Target by Mobile Number & Email Address */}
+            {/* Direct Target by Email Address */}
             <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5 space-y-2">
               <div className="text-[11px] font-medium text-[var(--dx-text-primary)]">
-                Direct Target by Mobile Number & Email (Optional)
-              </div>
-              <div>
-                <label className="block text-[10px] text-[var(--dx-text-secondary)] mb-1">
-                  Mobile Number(s) (comma-separated, matches owner accounts for Push + Email)
-                </label>
-                <Input
-                  value={directMobilesInput}
-                  onChange={(e) => setDirectMobilesInput(e.target.value)}
-                  placeholder="9876543210, +919876543211"
-                />
+                Direct Target by Email Address (Optional)
               </div>
               <div>
                 <label className="block text-[10px] text-[var(--dx-text-secondary)] mb-1">

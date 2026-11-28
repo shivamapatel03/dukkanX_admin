@@ -22,7 +22,7 @@ export async function GET(request: Request) {
         sub: subscriptions,
         ownerName: shopOwners.fullName,
         ownerCode: shopOwners.ownerCode,
-        ownerMobile: shopOwners.fullMobile,
+        ownerEmail: shopOwners.email,
         shopName: shops.shopName,
         planName: subscriptionPlans.name,
         planCode: subscriptionPlans.code,
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
         ownerId: r.sub.ownerId,
         ownerCode: r.ownerCode,
         ownerName: r.ownerName,
-        ownerMobile: r.ownerMobile,
+        ownerEmail: r.ownerEmail ?? "",
         shopName: r.shopName || "—",
         planId: r.sub.planId,
         planName: r.planName,
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
         !s.ownerName.toLowerCase().includes(search) &&
         !s.shopName.toLowerCase().includes(search) &&
         !s.ownerCode.toLowerCase().includes(search) &&
-        !(s.ownerMobile || "").toLowerCase().includes(search)
+        !(s.ownerEmail || "").toLowerCase().includes(search)
       ) {
         return false;
       }

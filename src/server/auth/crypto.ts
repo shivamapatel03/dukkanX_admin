@@ -56,7 +56,8 @@ export interface AdminMfaPendingPayload {
 export interface OwnerAccessPayload {
   sub: string;
   ownerCode: string;
-  mobile: string;
+  email?: string;
+  mobile?: string;
   deviceId?: string;
   type: "owner_access";
 }

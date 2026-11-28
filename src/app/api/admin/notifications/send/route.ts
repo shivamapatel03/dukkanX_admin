@@ -24,7 +24,7 @@ export async function POST(request: Request) {
         channels: input.channels,
         targetOwnerIds: input.targetOwnerIds,
         targetEmails: input.targetEmails,
-        targetMobiles: input.targetMobiles,
+        targetMobiles: [],
         status: "draft",
         createdByAdminId: admin.id,
       })

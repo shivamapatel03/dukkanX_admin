@@ -40,8 +40,6 @@ export async function GET(request: Request) {
       conditions.push(
         or(
           ilike(shopOwners.fullName, pattern),
-          ilike(shopOwners.mobileNumber, pattern),
-          ilike(shopOwners.fullMobile, pattern),
           ilike(shopOwners.ownerCode, pattern),
           ilike(shopOwners.email, pattern),
           ilike(shops.shopName, pattern)
@@ -133,7 +131,6 @@ export async function GET(request: Request) {
         [
           "Owner ID",
           "Owner Name",
-          "Mobile",
           "Email",
           "Shop Name",
           "Registration Date",
@@ -145,7 +142,6 @@ export async function GET(request: Request) {
         enriched.map((o) => [
           o.ownerCode,
           o.fullName,
-          o.mobileNumber ?? "",
           o.email ?? "",
           o.shopName,
           o.registeredAt,

@@ -42,7 +42,7 @@ describe("DukaanX Security & RBAC", () => {
     const ownerToken = await signOwnerAccessToken({
       sub: "owner-456",
       ownerCode: "DX-OWN-123456",
-      mobile: "+919876543210",
+      email: "owner@dukaanx.in",
     });
     const decodedOwner = await verifyOwnerAccessToken(ownerToken);
     expect(decodedOwner.sub).toBe("owner-456");
@@ -175,6 +175,6 @@ describe("DukaanX Security & RBAC", () => {
     expect(schema.adminEmailOtps).toBeDefined();
     expect(schema.emailDeliveryLogs).toBeDefined();
     expect(maskEmailAddress("admin@dukaanx.in")).toBe("ad***@dukaanx.in");
-    expect(getOtpConfigStatus().provider).toBeTypeOf("string");
+    expect(getOtpConfigStatus().provider).toBe("email-smtp");
   });
 });

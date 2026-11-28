@@ -171,7 +171,6 @@ export const adminNotificationSchema = z.object({
   channels: z.enum(["push", "email", "both"]).default("both"),
   targetOwnerIds: z.array(z.string().uuid()).default([]),
   targetEmails: z.array(z.string().email().max(255)).default([]),
-  targetMobiles: z.array(z.string().min(7).max(20)).default([]),
   scheduledFor: z.string().datetime().optional(),
 });
 
@@ -249,45 +248,26 @@ export const adminUpdateUserSchema = z.object({
 // Android App (/api/v1/*) Schemas
 // ==========================================
 
-export const androidSendOtpSchema = z
-  .object({
-    channel: z.enum(["mobile", "email"]).optional(),
-    countryCode: z
-      .string()
-      .regex(/^\+\d{1,4}$/, "Valid country code required, e.g. +91")
-      .default("+91"),
-    mobileNumber: z.string().regex(/^\d{7,15}$/, "Valid mobile number digits required").optional(),
-    email: z.string().email("Valid email address required").max(255).optional(),
-    isResend: z.boolean().optional().default(false),
-  })
-  .refine(
-    (d) => (d.channel === "email" ? Boolean(d.email) : Boolean(d.email || d.mobileNumber)),
-    { message: "Either email or mobileNumber is required" }
-  );
+export const androidSendOtpSchema = z.object({
+  email: z.string().email("Valid email address required").max(255),
+  isResend: z.boolean().optional().default(false),
+});
 
-export const androidVerifyOtpSchema = z
-  .object({
-    channel: z.enum(["mobile", "email"]).optional(),
-    countryCode: z.string().regex(/^\+\d{1,4}$/).default("+91"),
-    mobileNumber: z.string().regex(/^\d{7,15}$/).optional(),
-    email: z.string().email().max(255).optional(),
-    otp: z.string().regex(/^\d{4,8}$/, "Valid OTP code required"),
-    ownerName: z.string().max(160).optional(),
-    device: z
-      .object({
-        deviceIdentifier: z.string().min(4).max(160),
-        deviceModel: z.string().min(1).max(160),
-        androidVersion: z.string().min(1).max(40),
-        appVersion: z.string().min(1).max(40),
-        appVersionCode: z.number().int().optional(),
-        fcmToken: z.string().max(4096).optional(),
-      })
-      .optional(),
-  })
-  .refine(
-    (d) => (d.channel === "email" ? Boolean(d.email) : Boolean(d.email || d.mobileNumber)),
-    { message: "Either email or mobileNumber is required" }
-  );
+export const androidVerifyOtpSchema = z.object({
+  email: z.string().email("Valid email address required").max(255),
+  otp: z.string().regex(/^\d{6}$/, "Valid 6-digit OTP code required"),
+  ownerName: z.string().max(160).optional(),
+  device: z
+    .object({
+      deviceIdentifier: z.string().min(4).max(160),
+      deviceModel: z.string().min(1).max(160),
+      androidVersion: z.string().min(1).max(40),
+      appVersion: z.string().min(1).max(40),
+      appVersionCode: z.number().int().optional(),
+      fcmToken: z.string().max(4096).optional(),
+    })
+    .optional(),
+});
 
 export const androidSendEmailOtpSchema = z.object({
   email: z.string().email("Valid email address required").max(255),

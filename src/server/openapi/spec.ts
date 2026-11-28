@@ -30,7 +30,7 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
       },
     },
     tags: [
-      { name: "Android Auth", description: "Mobile OTP verification & session refresh" },
+      { name: "Android Auth", description: "Email OTP verification & session refresh" },
       { name: "Android Owner & Shop", description: "Owner profile, status, and shop registration" },
       { name: "Android Subscription & Payment", description: "Dynamic plans, Razorpay orders & verification" },
       { name: "Android Devices & Notifications", description: "Device registration, FCM token sync, inbox" },
@@ -46,30 +46,29 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
       "/api/v1/auth/send-otp": {
         post: {
           tags: ["Android Auth"],
-          summary: "Send mobile OTP (default countryCode +91, rate-limited)",
+          summary: "Send 6-digit Email OTP (alias for /api/v1/auth/send-email-otp)",
           requestBody: {
             required: true,
             content: {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["mobileNumber"],
+                  required: ["email"],
                   properties: {
-                    countryCode: { type: "string", default: "+91" },
-                    mobileNumber: { type: "string", example: "9876543210" },
+                    email: { type: "string", format: "email", example: "owner@shop.com" },
                     isResend: { type: "boolean", default: false },
                   },
                 },
               },
             },
           },
-          responses: { "200": { description: "OTP dispatched" }, "429": { description: "Rate limited" } },
+          responses: { "200": { description: "Email OTP dispatched" }, "429": { description: "Rate limited" } },
         },
       },
       "/api/v1/auth/verify-otp": {
         post: {
           tags: ["Android Auth"],
-          summary: "Verify OTP (mobile or email), create/retrieve owner, issue secure session tokens",
+          summary: "Verify Email OTP, create/retrieve owner, issue secure session tokens",
           responses: { "200": { description: "Authenticated owner session + subscription status" } },
         },
       },
@@ -305,7 +304,7 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
         post: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "Enable or disable Email OTP 2FA on admin account", responses: { "200": { description: "Updated" } } },
       },
       "/api/admin/email-otp-logs": {
-        get: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "View Email delivery & masked Mobile/Email OTP verification logs", responses: { "200": { description: "Logs returned" } } },
+        get: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "View Email delivery & masked Admin/Owner Email OTP verification logs", responses: { "200": { description: "Logs returned" } } },
         post: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "Send test SMTP email", responses: { "200": { description: "Sent" } } },
       },
       "/api/admin/dashboard/overview": {

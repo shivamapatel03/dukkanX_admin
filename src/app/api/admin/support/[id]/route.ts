@@ -17,7 +17,7 @@ export async function GET(
         ticket: supportTickets,
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
-        ownerMobile: shopOwners.fullMobile,
+        ownerEmail: shopOwners.email,
         shopName: shops.shopName,
       })
       .from(supportTickets)
@@ -49,7 +49,7 @@ export async function GET(
         ...row.ticket,
         ownerCode: row.ownerCode,
         ownerName: row.ownerName,
-        ownerMobile: row.ownerMobile,
+        ownerEmail: row.ownerEmail || "—",
         shopName: row.shopName || "—",
       },
       replies,

@@ -265,7 +265,7 @@ export default function SubscriptionsPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search owner, shop, or mobile..."
+            placeholder="Search owner, email, or shop..."
           />
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All Subscription Statuses</option>

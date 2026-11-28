@@ -184,7 +184,7 @@ function OwnersContent() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search name, phone, shop, owner ID..."
+              placeholder="Search name, email, shop, owner ID..."
               className="pl-8"
             />
           </div>
@@ -236,7 +236,7 @@ function OwnersContent() {
           ) : items.length === 0 ? (
             <EmptyState
               title="No shop owners found"
-              description="Owners appear here automatically once they verify their mobile number in the DukaanX Android app."
+              description="Owners appear here automatically once they verify their email in the DukaanX Android app."
             />
           ) : (
             <table className="w-full text-left text-xs border-collapse">
@@ -244,7 +244,7 @@ function OwnersContent() {
                 <tr className="border-b border-[var(--dx-border)] text-[11px] text-[var(--dx-text-secondary)] uppercase">
                   <th className="py-2.5 px-3">Owner ID</th>
                   <th className="py-2.5 px-3">Owner</th>
-                  <th className="py-2.5 px-3">Mobile / Email</th>
+                  <th className="py-2.5 px-3">Email Address</th>
                   <th className="py-2.5 px-3">Shop</th>
                   <th className="py-2.5 px-3">Registered</th>
                   <th className="py-2.5 px-3">Plan</th>
@@ -266,9 +266,9 @@ function OwnersContent() {
                       {owner.fullName}
                     </td>
                     <td className="py-2.5 px-3">
-                      <div className="text-[var(--dx-text-primary)]">{owner.mobileNumber || "—"}</div>
-                      <div className="text-[11px] text-[var(--dx-text-secondary)]">
-                        {owner.email || "—"}
+                      <div className="text-[var(--dx-text-primary)]">{owner.email || "—"}</div>
+                      <div className="text-[10px] text-[var(--dx-text-secondary)]">
+                        {owner.emailVerified ? "Verified" : "Unverified"}
                       </div>
                     </td>
                     <td className="py-2.5 px-3 text-[var(--dx-text-primary)]">{owner.shopName}</td>
@@ -364,7 +364,7 @@ function OwnersContent() {
         open={Boolean(notifyOwner)}
         onClose={() => setNotifyOwner(null)}
         title={`Send Notification to ${notifyOwner?.fullName || ""}`}
-        subtitle={`Target owner: ${notifyOwner?.ownerCode} (${notifyOwner?.mobileNumber || notifyOwner?.email || "—"})`}
+        subtitle={`Target owner: ${notifyOwner?.ownerCode} (${notifyOwner?.email || "—"})`}
       >
         <form onSubmit={sendDirectNotification} className="space-y-3">
           <div>

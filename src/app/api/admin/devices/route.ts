@@ -25,7 +25,7 @@ export async function GET(request: Request) {
           ilike(ownerDevices.appVersion, pat),
           ilike(shopOwners.fullName, pat),
           ilike(shopOwners.ownerCode, pat),
-          ilike(shopOwners.fullMobile, pat)
+          ilike(shopOwners.email, pat)
         )!
       );
     }
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
         device: ownerDevices,
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
-        ownerMobile: shopOwners.fullMobile,
+        ownerEmail: shopOwners.email,
         tokenStatus: deviceNotificationTokens.tokenStatus,
         lastTokenRefresh: deviceNotificationTokens.lastRefreshedAt,
         lastDeliveryError: deviceNotificationTokens.lastDeliveryError,
@@ -58,7 +58,7 @@ export async function GET(request: Request) {
         ownerId: r.device.ownerId,
         ownerCode: r.ownerCode,
         ownerName: r.ownerName,
-        ownerMobile: r.ownerMobile,
+        ownerEmail: r.ownerEmail,
         deviceModel: r.device.deviceModel,
         androidVersion: r.device.androidVersion,
         appVersion: r.device.appVersion,

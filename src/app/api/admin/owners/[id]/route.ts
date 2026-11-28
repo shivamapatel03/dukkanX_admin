@@ -258,7 +258,7 @@ export async function DELETE(
       targetType: "shop_owner",
       targetId: id,
       targetOwnerId: id,
-      summary: `Soft-deleted owner account ${existing.ownerCode} (${existing.fullMobile})`,
+      summary: `Soft-deleted owner account ${existing.ownerCode} (${existing.email || "no-email"})`,
       request,
     });
 

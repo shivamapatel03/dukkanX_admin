@@ -430,7 +430,7 @@ export default function SettingsPage() {
               </div>
               <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3">
                 <div className="text-[var(--dx-text-secondary)]">
-                  OTP ({settings.integrations.otp.provider})
+                  Email OTP ({settings.integrations.otp.provider})
                 </div>
                 <div className="mt-1.5">
                   <StatusBadge
@@ -622,9 +622,9 @@ export default function SettingsPage() {
               </div>
 
               <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3 space-y-2">
-                <div className="font-semibold text-[var(--dx-text-primary)]">Owner Email &amp; Mobile OTPs</div>
+                <div className="font-semibold text-[var(--dx-text-primary)]">Owner Email OTPs</div>
                 {mobileOtpLogs.length === 0 ? (
-                  <p className="text-[var(--dx-text-secondary)]">No owner OTPs yet.</p>
+                  <p className="text-[var(--dx-text-secondary)]">No owner email OTPs yet.</p>
                 ) : (
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {mobileOtpLogs.map((m) => (
@@ -632,7 +632,7 @@ export default function SettingsPage() {
                         <div className="min-w-0">
                           <div className="truncate font-medium text-[var(--dx-text-primary)]">{m.maskedMobile}</div>
                           <div className="text-[10px] text-[var(--dx-text-secondary)]">
-                            {m.channel || "mobile"} · attempts: {m.attempts} · resends: {m.resendCount} · {formatDateTime(m.createdAt)}
+                            email · attempts: {m.attempts} · resends: {m.resendCount} · {formatDateTime(m.createdAt)}
                           </div>
                         </div>
                         <StatusBadge status={m.verified ? "verified" : "pending"} />

@@ -28,7 +28,6 @@ export async function POST(request: Request) {
       input.audienceType as AudienceType,
       input.targetOwnerIds,
       input.targetEmails,
-      input.targetMobiles,
       input.channels as NotificationChannels
     );
 
@@ -45,7 +44,7 @@ export async function POST(request: Request) {
         channels: input.channels,
         targetOwnerIds: input.targetOwnerIds,
         targetEmails: input.targetEmails,
-        targetMobiles: input.targetMobiles,
+        targetMobiles: [],
         status: "scheduled",
         scheduledFor: scheduledDate,
         totalRecipients: Math.max(preview.recipientOwnerCount, preview.targetEmailCount),

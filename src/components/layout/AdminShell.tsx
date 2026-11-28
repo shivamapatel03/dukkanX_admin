@@ -255,7 +255,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search owner, phone, shop..."
+                placeholder="Search owner, email, shop..."
                 className="w-56 rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] pl-8 pr-3 py-1.5 text-xs text-[var(--dx-text-primary)] placeholder:text-[var(--dx-text-muted)] focus:border-[var(--dx-lime-text)] focus:outline-none"
               />
             </form>

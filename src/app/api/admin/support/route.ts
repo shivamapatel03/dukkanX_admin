@@ -26,7 +26,7 @@ export async function GET(request: Request) {
           ilike(supportTickets.ticketNumber, pat),
           ilike(supportTickets.subject, pat),
           ilike(shopOwners.fullName, pat),
-          ilike(shopOwners.fullMobile, pat),
+          ilike(shopOwners.email, pat),
           ilike(shops.shopName, pat)
         )!
       );
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
         ticket: supportTickets,
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
-        ownerMobile: shopOwners.fullMobile,
+        ownerEmail: shopOwners.email,
         shopName: shops.shopName,
       })
       .from(supportTickets)
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
         ...r.ticket,
         ownerCode: r.ownerCode,
         ownerName: r.ownerName,
-        ownerMobile: r.ownerMobile,
+        ownerEmail: r.ownerEmail || "—",
         shopName: r.shopName || "—",
       })),
     });

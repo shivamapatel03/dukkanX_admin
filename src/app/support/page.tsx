@@ -24,7 +24,7 @@ interface TicketItem {
   ownerId: string;
   ownerCode: string;
   ownerName: string;
-  ownerMobile: string;
+  ownerEmail: string;
   shopName: string;
   subject: string;
   message: string;
@@ -202,7 +202,7 @@ export default function SupportPage() {
                     {t.subject}
                   </div>
                   <div className="mt-1 text-[11px] text-[var(--dx-text-secondary)]">
-                    {t.ownerName} ({t.shopName}) · {t.ownerMobile}
+                    {t.ownerName} ({t.shopName}) · {t.ownerEmail}
                   </div>
                 </button>
               ))}
@@ -230,7 +230,7 @@ export default function SupportPage() {
                     {activeTicket.subject}
                   </h2>
                   <p className="text-xs text-[var(--dx-text-secondary)]">
-                    {activeTicket.ownerName} · {activeTicket.shopName} · {activeTicket.ownerMobile}{" "}
+                    {activeTicket.ownerName} · {activeTicket.shopName} · {activeTicket.ownerEmail}{" "}
                     · {formatDateTime(activeTicket.createdAt)}
                   </p>
                 </div>

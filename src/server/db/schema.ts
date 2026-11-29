@@ -770,6 +770,43 @@ export const appConfigurations = pgTable("app_configurations", {
 });
 
 // ==========================================
+// 16. Promotional Dashboard Banners (Android App)
+// ==========================================
+
+export const promotionalBanners = pgTable(
+  "promotional_banners",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    title: varchar("title", { length: 160 }).notNull(),
+    subtitle: text("subtitle").notNull().default(""),
+    badgeText: varchar("badge_text", { length: 48 }).notNull().default(""),
+    imageUrl: text("image_url").notNull(),
+    ctaText: varchar("cta_text", { length: 48 }).notNull().default("Explore"),
+    actionType: varchar("action_type", { length: 32 }).notNull().default("screen"),
+    targetScreen: varchar("target_screen", { length: 64 }).notNull().default("subscription"),
+    actionUrl: text("action_url"),
+    couponCode: varchar("coupon_code", { length: 48 }),
+    placement: varchar("placement", { length: 40 }).notNull().default("home_dashboard"),
+    targetAudience: varchar("target_audience", { length: 48 }).notNull().default("all_owners"),
+    accentColor: varchar("accent_color", { length: 24 }).notNull().default("#A3F45B"),
+    sortOrder: integer("sort_order").notNull().default(1),
+    startDate: timestamp("start_date", { withTimezone: true }).defaultNow().notNull(),
+    expiryDate: timestamp("expiry_date", { withTimezone: true }),
+    isActive: boolean("is_active").notNull().default(true),
+    impressionCount: integer("impression_count").notNull().default(0),
+    clickCount: integer("click_count").notNull().default(0),
+    createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("banners_active_placement_idx").on(table.isActive, table.placement, table.sortOrder),
+    index("banners_dates_idx").on(table.startDate, table.expiryDate),
+  ]
+);
+
+// ==========================================
 // Drizzle Relations
 // ==========================================
 

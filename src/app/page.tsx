@@ -91,6 +91,11 @@ export default function OverviewPage() {
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Refresh</span>
             </Button>
+            <Link href="/banners">
+              <Button variant="outline" size="sm">
+                App Banners
+              </Button>
+            </Link>
             <Link href="/notifications">
               <Button variant="primary" size="sm">
                 Send Notification

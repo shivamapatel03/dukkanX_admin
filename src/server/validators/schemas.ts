@@ -360,3 +360,68 @@ export const androidSupportCreateSchema = z.object({
 export const androidSupportReplySchema = z.object({
   message: z.string().min(1).max(4000),
 });
+
+// ==========================================
+// Promotional Banners (Dashboard App)
+// ==========================================
+
+const bannerImageSchema = z
+  .string()
+  .min(1, "Banner image URL or uploaded image is required")
+  .max(2_200_000, "Uploaded banner image is too large (max ~1.5 MB)")
+  .refine(
+    (val) => {
+      const trimmed = val.trim();
+      if (trimmed.startsWith("data:image/")) {
+        return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+      }
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === "https:" || u.protocol === "http:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "Provide a valid http(s) image URL or upload a PNG/JPG/WEBP image" }
+  );
+
+export const adminBannerSchema = z.object({
+  title: z.string().min(2).max(160),
+  subtitle: z.string().max(400).default(""),
+  badgeText: z.string().max(48).default(""),
+  imageUrl: bannerImageSchema,
+  ctaText: z.string().max(48).default("Explore"),
+  actionType: z.enum(["screen", "external_url", "coupon", "none"]).default("screen"),
+  targetScreen: z
+    .enum(["dashboard", "subscription", "payment_history", "feature_info", "support", "profile"])
+    .default("subscription"),
+  actionUrl: z.string().max(1000).nullable().optional(),
+  couponCode: z
+    .string()
+    .max(48)
+    .transform((v) => v.toUpperCase().trim())
+    .nullable()
+    .optional(),
+  placement: z.enum(["home_dashboard", "subscription_screen", "all"]).default("home_dashboard"),
+  targetAudience: z
+    .enum([
+      "all_owners",
+      "free_trial",
+      "active_subscribers",
+      "expired_subscribers",
+      "monthly_users",
+      "yearly_users",
+    ])
+    .default("all_owners"),
+  accentColor: z.enum(["#A3F45B", "#FFE94A", "#8CC8FF", "#FF7B7B"]).default("#A3F45B"),
+  sortOrder: z.number().int().min(1).max(999).default(1),
+  startDate: z.string().datetime().optional(),
+  expiryDate: z.string().datetime().nullable().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const adminUpdateBannerSchema = adminBannerSchema.partial();
+
+export const androidBannerTrackSchema = z.object({
+  event: z.enum(["impression", "click"]),
+});

@@ -21,6 +21,7 @@ import {
   Search,
   BookOpen,
   UserCheck,
+  Image as ImageIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { adminFetch, type AdminProfile } from "@/lib/admin-client";
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { href: "/owners", label: "Shop Owners", icon: Users, perm: "owners.read" },
   { href: "/subscriptions", label: "Subscriptions", icon: CreditCard, perm: "subscriptions.read" },
   { href: "/payments", label: "Payments", icon: ReceiptIndianRupee, perm: "payments.read" },
+  { href: "/banners", label: "App Banners", icon: ImageIcon, perm: "banners.read" },
   { href: "/notifications", label: "Notifications", icon: Bell, perm: "notifications.read" },
   { href: "/devices", label: "Devices", icon: Smartphone, perm: "devices.read" },
   { href: "/support", label: "Support", icon: LifeBuoy, perm: "support.read" },

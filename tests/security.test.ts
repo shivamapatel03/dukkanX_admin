@@ -13,12 +13,16 @@ import {
   verifyHmacSha256Signature,
   generateNumericOtp,
 } from "@/server/auth/crypto";
-import { hasPermission, DEFAULT_ROLE_DEFINITIONS } from "@/server/auth/permissions";
+import {
+  hasPermission,
+  DEFAULT_ROLE_DEFINITIONS,
+} from "@/server/auth/permissions";
 import { checkRateLimit, resetRateLimit } from "@/server/auth/rate-limit";
 import * as schema from "@/server/db/schema";
 import { buildOpenApiSpec } from "@/server/openapi/spec";
 import { getOtpConfigStatus } from "@/server/integrations/otp";
 import { maskEmailAddress } from "@/server/services/admin-email-otp.service";
+import { adminBannerSchema } from "@/server/validators/schemas";
 
 describe("DukaanX Security & RBAC", () => {
   it("hashes and verifies admin passwords securely", async () => {
@@ -69,36 +73,69 @@ describe("DukaanX Security & RBAC", () => {
   it("verifies Razorpay HMAC-SHA256 signatures safely", () => {
     const secret = "rzp_test_secret_key";
     const payload = "order_ABC123|pay_XYZ789";
-    const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+    const sig = crypto
+      .createHmac("sha256", secret)
+      .update(payload)
+      .digest("hex");
 
     expect(verifyHmacSha256Signature(payload, sig, secret)).toBe(true);
     expect(verifyHmacSha256Signature(payload, "tampered", secret)).toBe(false);
-    expect(verifyHmacSha256Signature("order_ABC123|pay_OTHER", sig, secret)).toBe(false);
+    expect(
+      verifyHmacSha256Signature("order_ABC123|pay_OTHER", sig, secret),
+    ).toBe(false);
   });
 
   it("enforces role-based permissions strictly across the 4 admin roles", () => {
     expect(
-      hasPermission("support_admin", DEFAULT_ROLE_DEFINITIONS.support_admin.permissions, "support.write")
+      hasPermission(
+        "support_admin",
+        DEFAULT_ROLE_DEFINITIONS.support_admin.permissions,
+        "support.write",
+      ),
     ).toBe(true);
     expect(
-      hasPermission("support_admin", DEFAULT_ROLE_DEFINITIONS.support_admin.permissions, "payments.refund")
+      hasPermission(
+        "support_admin",
+        DEFAULT_ROLE_DEFINITIONS.support_admin.permissions,
+        "payments.refund",
+      ),
     ).toBe(false);
     expect(
-      hasPermission("support_admin", DEFAULT_ROLE_DEFINITIONS.support_admin.permissions, "admins.manage")
+      hasPermission(
+        "support_admin",
+        DEFAULT_ROLE_DEFINITIONS.support_admin.permissions,
+        "admins.manage",
+      ),
     ).toBe(false);
 
     expect(
-      hasPermission("finance_admin", DEFAULT_ROLE_DEFINITIONS.finance_admin.permissions, "payments.refund")
+      hasPermission(
+        "finance_admin",
+        DEFAULT_ROLE_DEFINITIONS.finance_admin.permissions,
+        "payments.refund",
+      ),
     ).toBe(true);
     expect(
-      hasPermission("finance_admin", DEFAULT_ROLE_DEFINITIONS.finance_admin.permissions, "notifications.send")
+      hasPermission(
+        "finance_admin",
+        DEFAULT_ROLE_DEFINITIONS.finance_admin.permissions,
+        "notifications.send",
+      ),
     ).toBe(false);
 
     expect(
-      hasPermission("marketing_admin", DEFAULT_ROLE_DEFINITIONS.marketing_admin.permissions, "notifications.send")
+      hasPermission(
+        "marketing_admin",
+        DEFAULT_ROLE_DEFINITIONS.marketing_admin.permissions,
+        "notifications.send",
+      ),
     ).toBe(true);
     expect(
-      hasPermission("marketing_admin", DEFAULT_ROLE_DEFINITIONS.marketing_admin.permissions, "owners.delete")
+      hasPermission(
+        "marketing_admin",
+        DEFAULT_ROLE_DEFINITIONS.marketing_admin.permissions,
+        "owners.delete",
+      ),
     ).toBe(false);
 
     expect(hasPermission("super_admin", [], "admins.manage")).toBe(true);
@@ -117,7 +154,14 @@ describe("DukaanX Security & RBAC", () => {
 
   it("keeps retail POS data strictly offline (no retail tables in Neon schema)", () => {
     const schemaKeys = Object.keys(schema).map((k) => k.toLowerCase());
-    for (const forbidden of ["products", "invoices", "bills", "customers", "inventory", "stock"]) {
+    for (const forbidden of [
+      "products",
+      "invoices",
+      "bills",
+      "customers",
+      "inventory",
+      "stock",
+    ]) {
       expect(schemaKeys.some((k) => k.includes(forbidden))).toBe(false);
     }
   });
@@ -169,12 +213,41 @@ describe("DukaanX Security & RBAC", () => {
     expect(paths).toContain("/api/admin/auth/email-otp/send");
     expect(paths).toContain("/api/admin/auth/email-otp/verify");
     expect(paths).toContain("/api/admin/email-otp-logs");
+    expect(paths).toContain("/api/v1/banners");
+    expect(paths).toContain("/api/v1/banners/{id}/image");
+    expect(paths).toContain("/api/v1/banners/{id}/track");
+    expect(paths).toContain("/api/admin/banners");
+    expect(paths).toContain("/api/admin/banners/{id}");
   });
 
   it("includes admin email OTP & delivery log tables and masks emails safely", () => {
     expect(schema.adminEmailOtps).toBeDefined();
     expect(schema.emailDeliveryLogs).toBeDefined();
+    expect(schema.promotionalBanners).toBeDefined();
     expect(maskEmailAddress("admin@dukaanx.in")).toBe("ad***@dukaanx.in");
     expect(getOtpConfigStatus().provider).toBe("email-smtp");
+  });
+
+  it("validates promotional banner image URLs and uploaded base64 data URIs", () => {
+    expect(
+      adminBannerSchema.safeParse({
+        title: "Yearly Plan Diwali Offer",
+        imageUrl: "https://cdn.example.com/banner.png",
+      }).success
+    ).toBe(true);
+
+    expect(
+      adminBannerSchema.safeParse({
+        title: "Uploaded Banner",
+        imageUrl: "data:image/webp;base64,UklGRh4AAABXRUJQVlA4",
+      }).success
+    ).toBe(true);
+
+    expect(
+      adminBannerSchema.safeParse({
+        title: "Invalid Banner",
+        imageUrl: "javascript:alert(1)",
+      }).success
+    ).toBe(false);
   });
 });

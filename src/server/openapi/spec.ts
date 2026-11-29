@@ -281,6 +281,27 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
           responses: { "200": { description: "App config" } },
         },
       },
+      "/api/v1/banners": {
+        get: {
+          tags: ["Android Support & Config"],
+          summary: "List active dashboard promotional banners with resolved image URLs",
+          responses: { "200": { description: "Active banners" } },
+        },
+      },
+      "/api/v1/banners/{id}/image": {
+        get: {
+          tags: ["Android Support & Config"],
+          summary: "Serve binary promotional banner image or redirect to image URL",
+          responses: { "200": { description: "Image bytes" } },
+        },
+      },
+      "/api/v1/banners/{id}/track": {
+        post: {
+          tags: ["Android Support & Config"],
+          summary: "Record promotional banner impression or click from Android app",
+          responses: { "200": { description: "Updated counters" } },
+        },
+      },
       // Admin Endpoints
       "/api/admin/auth/login": {
         post: { tags: ["Admin Auth"], summary: "Admin login with rate-limiting & failed attempt tracking", responses: { "200": { description: "Session or MFA challenge" } } },
@@ -385,6 +406,14 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
       },
       "/api/admin/coupons/{id}": {
         patch: { tags: ["Admin Notifications, Devices, Support, Coupons, Logs"], security: [{ AdminCookieAuth: [] }], summary: "Update offer or coupon", responses: { "200": { description: "Updated" } } },
+      },
+      "/api/admin/banners": {
+        get: { tags: ["Admin Notifications, Devices, Support, Coupons, Logs"], security: [{ AdminCookieAuth: [] }], summary: "List promotional dashboard banners", responses: { "200": { description: "Banners list" } } },
+        post: { tags: ["Admin Notifications, Devices, Support, Coupons, Logs"], security: [{ AdminCookieAuth: [] }], summary: "Create promotional dashboard banner with uploaded or external image", responses: { "201": { description: "Banner created" } } },
+      },
+      "/api/admin/banners/{id}": {
+        patch: { tags: ["Admin Notifications, Devices, Support, Coupons, Logs"], security: [{ AdminCookieAuth: [] }], summary: "Update, pause, or reorder promotional banner", responses: { "200": { description: "Banner updated" } } },
+        delete: { tags: ["Admin Notifications, Devices, Support, Coupons, Logs"], security: [{ AdminCookieAuth: [] }], summary: "Soft-delete promotional banner", responses: { "200": { description: "Banner deleted" } } },
       },
       "/api/admin/activity-logs": {
         get: { tags: ["Admin Notifications, Devices, Support, Coupons, Logs"], security: [{ AdminCookieAuth: [] }], summary: "Read immutable admin audit trail", responses: { "200": { description: "Audit logs" } } },

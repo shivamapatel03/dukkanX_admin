@@ -1,4 +1,78 @@
-export type BannerPresetKey = "upgrade" | "festive" | "offline";
+export type BannerPresetKey = "upgrade" | "festive" | "offline" | "partner";
+
+export interface BannerThemePreset {
+  id: string;
+  label: string;
+  backgroundColor: string;
+  accentColor: string;
+  titleColor: string;
+  subtitleColor: string;
+  ctaBgColor: string;
+  ctaTextColor: string;
+}
+
+export const BANNER_THEME_PRESETS: BannerThemePreset[] = [
+  {
+    id: "obsidian",
+    label: "DukaanX Dark Lime",
+    backgroundColor: "#151515",
+    accentColor: "#A3F45B",
+    titleColor: "#FFFFFF",
+    subtitleColor: "#A5A5A5",
+    ctaBgColor: "#A3F45B",
+    ctaTextColor: "#050900",
+  },
+  {
+    id: "lime_pop",
+    label: "Neon Lime Solid",
+    backgroundColor: "#A3F45B",
+    accentColor: "#276800",
+    titleColor: "#050900",
+    subtitleColor: "#1B3B05",
+    ctaBgColor: "#050900",
+    ctaTextColor: "#A3F45B",
+  },
+  {
+    id: "solar_yellow",
+    label: "Partner Gold",
+    backgroundColor: "#262107",
+    accentColor: "#FFE94A",
+    titleColor: "#FFFFFF",
+    subtitleColor: "#E5D9A0",
+    ctaBgColor: "#FFE94A",
+    ctaTextColor: "#050900",
+  },
+  {
+    id: "ocean_blue",
+    label: "Slate Blue",
+    backgroundColor: "#14202E",
+    accentColor: "#8CC8FF",
+    titleColor: "#FFFFFF",
+    subtitleColor: "#B7CCE0",
+    ctaBgColor: "#8CC8FF",
+    ctaTextColor: "#050900",
+  },
+  {
+    id: "clean_light",
+    label: "Crisp White Light",
+    backgroundColor: "#FFFFFF",
+    accentColor: "#276800",
+    titleColor: "#11180B",
+    subtitleColor: "#4E5C46",
+    ctaBgColor: "#276800",
+    ctaTextColor: "#FFFFFF",
+  },
+  {
+    id: "crimson_alert",
+    label: "Flash Sale Red",
+    backgroundColor: "#2B1414",
+    accentColor: "#FF7B7B",
+    titleColor: "#FFFFFF",
+    subtitleColor: "#E5B4B4",
+    ctaBgColor: "#FF7B7B",
+    ctaTextColor: "#050900",
+  },
+];
 
 export const BANNER_PRESETS: {
   key: BannerPresetKey;
@@ -8,8 +82,22 @@ export const BANNER_PRESETS: {
   badgeText: string;
   ctaText: string;
   accentColor: "#A3F45B" | "#FFE94A" | "#8CC8FF";
+  actionType: "screen" | "external_url";
   targetScreen: "subscription" | "dashboard" | "feature_info";
+  sampleUrl?: string;
 }[] = [
+  {
+    key: "partner",
+    label: "Brand / Partner Website",
+    title: "Fresh Juice Distributors — Bulk Margin Offer",
+    subtitle: "Stock summer beverage packs at wholesale distributor rates for your shop.",
+    badgeText: "PARTNER OFFER",
+    ctaText: "Explore",
+    accentColor: "#FFE94A",
+    actionType: "external_url",
+    targetScreen: "dashboard",
+    sampleUrl: "https://example.com/offer",
+  },
   {
     key: "upgrade",
     label: "Yearly Plan Upgrade",
@@ -18,6 +106,7 @@ export const BANNER_PRESETS: {
     badgeText: "BEST VALUE",
     ctaText: "View Plans",
     accentColor: "#A3F45B",
+    actionType: "screen",
     targetScreen: "subscription",
   },
   {
@@ -28,6 +117,7 @@ export const BANNER_PRESETS: {
     badgeText: "LIMITED OFFER",
     ctaText: "Claim Offer",
     accentColor: "#FFE94A",
+    actionType: "screen",
     targetScreen: "subscription",
   },
   {
@@ -38,6 +128,7 @@ export const BANNER_PRESETS: {
     badgeText: "PRO TIP",
     ctaText: "Explore",
     accentColor: "#8CC8FF",
+    actionType: "screen",
     targetScreen: "feature_info",
   },
 ];
@@ -102,11 +193,9 @@ export function generatePresetBannerDataUrl(presetKey: BannerPresetKey): string 
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
-  // Flat DukaanX Obsidian base surface (no gradients)
   ctx.fillStyle = "#090D07";
   ctx.fillRect(0, 0, 1200, 480);
 
-  // Clean structural panels & accent blocks matching DukaanX visual language
   ctx.fillStyle = "#151515";
   ctx.fillRect(36, 36, 1128, 408);
 
@@ -114,14 +203,12 @@ export function generatePresetBannerDataUrl(presetKey: BannerPresetKey): string 
   ctx.lineWidth = 3;
   ctx.strokeRect(36, 36, 1128, 408);
 
-  // Right-side geometric showcase block
   ctx.fillStyle = "#202020";
   ctx.fillRect(790, 68, 342, 344);
   ctx.strokeStyle = preset.accentColor;
   ctx.lineWidth = 3;
   ctx.strokeRect(790, 68, 342, 344);
 
-  // Accent bar + icon motif on right card
   ctx.fillStyle = preset.accentColor;
   ctx.fillRect(828, 108, 96, 16);
   ctx.fillRect(828, 148, 266, 8);
@@ -129,7 +216,6 @@ export function generatePresetBannerDataUrl(presetKey: BannerPresetKey): string 
   ctx.fillRect(828, 178, 220, 12);
   ctx.fillRect(828, 206, 180, 12);
 
-  // Stat tiles inside right showcase
   ctx.fillStyle = "#151515";
   ctx.fillRect(828, 250, 124, 124);
   ctx.fillRect(970, 250, 124, 124);
@@ -140,14 +226,12 @@ export function generatePresetBannerDataUrl(presetKey: BannerPresetKey): string 
   ctx.font = "bold 26px Inter, Arial, sans-serif";
   ctx.fillText(presetKey === "festive" ? "OFF" : presetKey === "offline" ? "LAG" : "PRO", 996, 324);
 
-  // Left-side badge pill
   ctx.fillStyle = preset.accentColor;
   ctx.fillRect(84, 88, 210, 38);
   ctx.fillStyle = "#050900";
   ctx.font = "bold 19px Inter, Arial, sans-serif";
   ctx.fillText(preset.badgeText, 104, 114);
 
-  // Headline
   ctx.fillStyle = "#FFFFFF";
   ctx.font = "bold 44px Inter, Arial, sans-serif";
   const words = preset.title.split(" ");
@@ -158,12 +242,10 @@ export function generatePresetBannerDataUrl(presetKey: BannerPresetKey): string 
     ctx.fillText(line2, 84, 248);
   }
 
-  // Subtitle
   ctx.fillStyle = "#A5A5A5";
   ctx.font = "24px Inter, Arial, sans-serif";
   ctx.fillText(preset.subtitle.slice(0, 56), 84, 304);
 
-  // CTA Pill
   ctx.fillStyle = preset.accentColor;
   ctx.fillRect(84, 344, 220, 54);
   ctx.fillStyle = "#050900";

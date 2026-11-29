@@ -28,21 +28,49 @@ export async function PATCH(
       throw new ApiError(404, "BANNER_NOT_FOUND", "Promotional banner not found");
     }
 
+    const nextType = input.bannerType ?? existing.bannerType;
+    const nextActionType = input.actionType ?? existing.actionType;
+    const nextActionUrl =
+      input.actionUrl !== undefined ? input.actionUrl?.trim() || null : existing.actionUrl;
+    const nextImageUrl =
+      input.imageUrl !== undefined ? input.imageUrl.trim() : existing.imageUrl;
+
+    if (nextType === "image_only" && !nextImageUrl) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Banner image is required for Image Banner mode");
+    }
+    if (nextActionType === "external_url" && !nextActionUrl) {
+      throw new ApiError(400, "VALIDATION_ERROR", "Website redirect URL is required for external link banners");
+    }
+
     const [updated] = await db
       .update(promotionalBanners)
       .set({
-        ...(input.title !== undefined ? { title: input.title.trim() } : {}),
-        ...(input.subtitle !== undefined ? { subtitle: input.subtitle.trim() } : {}),
-        ...(input.badgeText !== undefined ? { badgeText: input.badgeText.trim() } : {}),
-        ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl.trim() } : {}),
-        ...(input.ctaText !== undefined ? { ctaText: input.ctaText.trim() || "Explore" } : {}),
+        ...(input.bannerType !== undefined ? { bannerType: input.bannerType } : {}),
+        ...(input.title !== undefined ? { title: input.title.trim() || "Image Banner" } : {}),
+        ...(input.subtitle !== undefined
+          ? { subtitle: nextType === "text_card" ? input.subtitle.trim() : "" }
+          : {}),
+        ...(input.badgeText !== undefined
+          ? { badgeText: nextType === "text_card" ? input.badgeText.trim() : "" }
+          : {}),
+        ...(input.imageUrl !== undefined
+          ? { imageUrl: nextType === "image_only" ? input.imageUrl.trim() : "" }
+          : {}),
+        ...(input.ctaText !== undefined ? { ctaText: input.ctaText.trim() } : {}),
         ...(input.actionType !== undefined ? { actionType: input.actionType } : {}),
         ...(input.targetScreen !== undefined ? { targetScreen: input.targetScreen } : {}),
-        ...(input.actionUrl !== undefined ? { actionUrl: input.actionUrl?.trim() || null } : {}),
+        ...(input.actionUrl !== undefined ? { actionUrl: nextActionUrl } : {}),
         ...(input.couponCode !== undefined ? { couponCode: input.couponCode || null } : {}),
         ...(input.placement !== undefined ? { placement: input.placement } : {}),
         ...(input.targetAudience !== undefined ? { targetAudience: input.targetAudience } : {}),
+        ...(input.themePreset !== undefined ? { themePreset: input.themePreset } : {}),
+        ...(input.backgroundColor !== undefined ? { backgroundColor: input.backgroundColor } : {}),
         ...(input.accentColor !== undefined ? { accentColor: input.accentColor } : {}),
+        ...(input.titleColor !== undefined ? { titleColor: input.titleColor } : {}),
+        ...(input.subtitleColor !== undefined ? { subtitleColor: input.subtitleColor } : {}),
+        ...(input.ctaBgColor !== undefined ? { ctaBgColor: input.ctaBgColor } : {}),
+        ...(input.ctaTextColor !== undefined ? { ctaTextColor: input.ctaTextColor } : {}),
+        ...(input.textAlign !== undefined ? { textAlign: input.textAlign } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
         ...(input.startDate !== undefined ? { startDate: new Date(input.startDate) } : {}),
         ...(input.expiryDate !== undefined
@@ -60,7 +88,7 @@ export async function PATCH(
       actionType: "promotional_banner_updated",
       targetType: "promotional_banner",
       targetId: id,
-      summary: `Updated promotional banner "${updated.title}" (active: ${updated.isActive})`,
+      summary: `Updated ${updated.bannerType} promotional banner "${updated.title}" (active: ${updated.isActive})`,
       request,
     });
 

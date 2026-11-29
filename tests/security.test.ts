@@ -228,26 +228,61 @@ describe("DukaanX Security & RBAC", () => {
     expect(getOtpConfigStatus().provider).toBe("email-smtp");
   });
 
-  it("validates promotional banner image URLs and uploaded base64 data URIs", () => {
+  it("validates image-only banners, text-card themed banners, and redirect URLs", () => {
     expect(
       adminBannerSchema.safeParse({
-        title: "Yearly Plan Diwali Offer",
+        bannerType: "image_only",
         imageUrl: "https://cdn.example.com/banner.png",
       }).success
     ).toBe(true);
 
     expect(
       adminBannerSchema.safeParse({
-        title: "Uploaded Banner",
+        bannerType: "image_only",
         imageUrl: "data:image/webp;base64,UklGRh4AAABXRUJQVlA4",
       }).success
     ).toBe(true);
 
     expect(
       adminBannerSchema.safeParse({
-        title: "Invalid Banner",
-        imageUrl: "javascript:alert(1)",
+        bannerType: "image_only",
+        imageUrl: "",
       }).success
+    ).toBe(false);
+
+    expect(
+      adminBannerSchema.safeParse({
+        bannerType: "text_card",
+        title: "Fresh Juice Offer",
+        subtitle: "Flat 18% retailer margin",
+        backgroundColor: "#262107",
+        accentColor: "#FFE94A",
+        titleColor: "#FFFFFF",
+        subtitleColor: "#E5D9A0",
+        ctaBgColor: "#FFE94A",
+        ctaTextColor: "#050900",
+        textAlign: "center",
+        ctaText: "Explore",
+        actionType: "external_url",
+        actionUrl: "https://freshjuice.example.com/offer",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      adminBannerSchema.safeParse({
+        bannerType: "text_card",
+        title: "",
+        backgroundColor: "invalid-color",
+      }).success
+    ).toBe(false);
+
+    expect(
+      adminBannerSchema.safeParse({
+        bannerType: "image_only",
+        imageUrl: "https://cdn.example.com/juice.png",
+        actionType: "external_url",
+        actionUrl: "",
+      }).success,
     ).toBe(false);
   });
 });

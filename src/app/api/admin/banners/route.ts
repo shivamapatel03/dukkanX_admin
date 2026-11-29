@@ -39,21 +39,31 @@ export async function POST(request: Request) {
     const db = getDb();
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
 
+    const cleanTitle = input.title.trim() || (input.bannerType === "image_only" ? "Image Banner" : "");
+
     const [banner] = await db
       .insert(promotionalBanners)
       .values({
-        title: input.title.trim(),
-        subtitle: input.subtitle.trim(),
-        badgeText: input.badgeText.trim(),
-        imageUrl: input.imageUrl.trim(),
-        ctaText: input.ctaText.trim() || "Explore",
+        bannerType: input.bannerType,
+        title: cleanTitle,
+        subtitle: input.bannerType === "text_card" ? input.subtitle.trim() : "",
+        badgeText: input.bannerType === "text_card" ? input.badgeText.trim() : "",
+        imageUrl: input.bannerType === "image_only" ? input.imageUrl.trim() : "",
+        ctaText: input.ctaText.trim(),
         actionType: input.actionType,
         targetScreen: input.targetScreen,
         actionUrl: input.actionUrl?.trim() || null,
         couponCode: input.couponCode || null,
         placement: input.placement,
         targetAudience: input.targetAudience,
+        themePreset: input.themePreset,
+        backgroundColor: input.backgroundColor,
         accentColor: input.accentColor,
+        titleColor: input.titleColor,
+        subtitleColor: input.subtitleColor,
+        ctaBgColor: input.ctaBgColor,
+        ctaTextColor: input.ctaTextColor,
+        textAlign: input.textAlign,
         sortOrder: input.sortOrder,
         startDate: input.startDate ? new Date(input.startDate) : new Date(),
         expiryDate: input.expiryDate ? new Date(input.expiryDate) : null,
@@ -68,12 +78,13 @@ export async function POST(request: Request) {
       actionType: "promotional_banner_created",
       targetType: "promotional_banner",
       targetId: banner.id,
-      summary: `Created promotional banner "${banner.title}" (${banner.placement}, audience: ${banner.targetAudience})`,
+      summary: `Created ${banner.bannerType} promotional banner "${banner.title}" (${banner.placement}, theme: ${banner.themePreset})`,
       details: {
+        bannerType: banner.bannerType,
         placement: banner.placement,
         targetAudience: banner.targetAudience,
         actionType: banner.actionType,
-        targetScreen: banner.targetScreen,
+        themePreset: banner.themePreset,
       },
       request,
     });

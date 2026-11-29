@@ -19,7 +19,7 @@ export async function GET(
       .where(and(eq(promotionalBanners.id, id), isNull(promotionalBanners.deletedAt)))
       .limit(1);
 
-    if (!banner) {
+    if (!banner || !banner.imageUrl.trim()) {
       return new NextResponse("Banner image not found", { status: 404 });
     }
 

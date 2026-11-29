@@ -367,11 +367,11 @@ export const androidSupportReplySchema = z.object({
 
 const bannerImageSchema = z
   .string()
-  .min(1, "Banner image URL or uploaded image is required")
   .max(2_200_000, "Uploaded banner image is too large (max ~1.5 MB)")
   .refine(
     (val) => {
       const trimmed = val.trim();
+      if (!trimmed) return true;
       if (trimmed.startsWith("data:image/")) {
         return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
       }
@@ -385,17 +385,39 @@ const bannerImageSchema = z
     { message: "Provide a valid http(s) image URL or upload a PNG/JPG/WEBP image" }
   );
 
-export const adminBannerSchema = z.object({
-  title: z.string().min(2).max(160),
+const hexColorSchema = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/, "Valid 6-digit hex color required (e.g. #A3F45B)");
+
+const actionUrlSchema = z
+  .string()
+  .max(1000)
+  .refine(
+    (val) => {
+      const trimmed = val.trim();
+      if (!trimmed) return true;
+      try {
+        const u = new URL(trimmed);
+        return u.protocol === "https:" || u.protocol === "http:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "Redirect URL must be a valid http:// or https:// website link" }
+  );
+
+const adminBannerBaseSchema = z.object({
+  bannerType: z.enum(["image_only", "text_card"]).default("image_only"),
+  title: z.string().max(160).default("Image Banner"),
   subtitle: z.string().max(400).default(""),
   badgeText: z.string().max(48).default(""),
-  imageUrl: bannerImageSchema,
+  imageUrl: bannerImageSchema.default(""),
   ctaText: z.string().max(48).default("Explore"),
   actionType: z.enum(["screen", "external_url", "coupon", "none"]).default("screen"),
   targetScreen: z
     .enum(["dashboard", "subscription", "payment_history", "feature_info", "support", "profile"])
     .default("subscription"),
-  actionUrl: z.string().max(1000).nullable().optional(),
+  actionUrl: actionUrlSchema.nullable().optional(),
   couponCode: z
     .string()
     .max(48)
@@ -413,14 +435,45 @@ export const adminBannerSchema = z.object({
       "yearly_users",
     ])
     .default("all_owners"),
-  accentColor: z.enum(["#A3F45B", "#FFE94A", "#8CC8FF", "#FF7B7B"]).default("#A3F45B"),
+  themePreset: z.string().max(32).default("obsidian"),
+  backgroundColor: hexColorSchema.default("#151515"),
+  accentColor: hexColorSchema.default("#A3F45B"),
+  titleColor: hexColorSchema.default("#FFFFFF"),
+  subtitleColor: hexColorSchema.default("#A5A5A5"),
+  ctaBgColor: hexColorSchema.default("#A3F45B"),
+  ctaTextColor: hexColorSchema.default("#050900"),
+  textAlign: z.enum(["left", "center", "right"]).default("left"),
   sortOrder: z.number().int().min(1).max(999).default(1),
   startDate: z.string().datetime().optional(),
   expiryDate: z.string().datetime().nullable().optional(),
   isActive: z.boolean().default(true),
 });
 
-export const adminUpdateBannerSchema = adminBannerSchema.partial();
+export const adminBannerSchema = adminBannerBaseSchema.superRefine((data, ctx) => {
+  if (data.bannerType === "image_only" && !data.imageUrl.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["imageUrl"],
+      message: "Banner image URL or uploaded image is required for Image Banner mode",
+    });
+  }
+  if (data.bannerType === "text_card" && data.title.trim().length < 2) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["title"],
+      message: "Headline (at least 2 characters) is required for Text & Headings Banner mode",
+    });
+  }
+  if (data.actionType === "external_url" && (!data.actionUrl || !data.actionUrl.trim())) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["actionUrl"],
+      message: "Please paste a valid https:// website URL for the Explore button redirect",
+    });
+  }
+});
+
+export const adminUpdateBannerSchema = adminBannerBaseSchema.partial();
 
 export const androidBannerTrackSchema = z.object({
   event: z.enum(["impression", "click"]),

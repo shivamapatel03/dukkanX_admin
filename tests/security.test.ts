@@ -22,7 +22,11 @@ import * as schema from "@/server/db/schema";
 import { buildOpenApiSpec } from "@/server/openapi/spec";
 import { getOtpConfigStatus } from "@/server/integrations/otp";
 import { maskEmailAddress } from "@/server/services/admin-email-otp.service";
-import { adminBannerSchema } from "@/server/validators/schemas";
+import {
+  adminBannerSchema,
+  androidCreateOrderSchema,
+  androidValidateCouponSchema,
+} from "@/server/validators/schemas";
 
 describe("DukaanX Security & RBAC", () => {
   it("hashes and verifies admin passwords securely", async () => {
@@ -180,6 +184,8 @@ describe("DukaanX Security & RBAC", () => {
       "/api/v1/shops/current",
       "/api/v1/subscription/plans",
       "/api/v1/subscription/current",
+      "/api/v1/subscription/validate-coupon",
+      "/api/v1/subscription/apply-coupon",
       "/api/v1/subscription/create-order",
       "/api/v1/subscription/verify-payment",
       "/api/v1/subscription/payment-history",
@@ -233,21 +239,21 @@ describe("DukaanX Security & RBAC", () => {
       adminBannerSchema.safeParse({
         bannerType: "image_only",
         imageUrl: "https://cdn.example.com/banner.png",
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
       adminBannerSchema.safeParse({
         bannerType: "image_only",
         imageUrl: "data:image/webp;base64,UklGRh4AAABXRUJQVlA4",
-      }).success
+      }).success,
     ).toBe(true);
 
     expect(
       adminBannerSchema.safeParse({
         bannerType: "image_only",
         imageUrl: "",
-      }).success
+      }).success,
     ).toBe(false);
 
     expect(
@@ -273,7 +279,7 @@ describe("DukaanX Security & RBAC", () => {
         bannerType: "text_card",
         title: "",
         backgroundColor: "invalid-color",
-      }).success
+      }).success,
     ).toBe(false);
 
     expect(
@@ -284,5 +290,38 @@ describe("DukaanX Security & RBAC", () => {
         actionUrl: "",
       }).success,
     ).toBe(false);
+  });
+
+  it("validates Android coupon preview & nullable checkout order fields cleanly", () => {
+    const validPreview = androidValidateCouponSchema.safeParse({
+      planId: null,
+      planCode: " yearly ",
+      couponCode: " save20 ",
+    });
+    expect(validPreview.success).toBe(true);
+    if (validPreview.success) {
+      expect(validPreview.data.couponCode).toBe("SAVE20");
+      expect(validPreview.data.planId).toBeUndefined();
+      expect(validPreview.data.planCode).toBe("yearly");
+    }
+
+    expect(
+      androidValidateCouponSchema.safeParse({
+        planCode: "yearly",
+        couponCode: " ",
+      }).success
+    ).toBe(false);
+
+    const validOrderWithNulls = androidCreateOrderSchema.safeParse({
+      planId: "",
+      planCode: "monthly",
+      couponCode: "   ",
+      idempotencyKey: "12345678-1234-1234-1234-123456789012",
+    });
+    expect(validOrderWithNulls.success).toBe(true);
+    if (validOrderWithNulls.success) {
+      expect(validOrderWithNulls.data.planId).toBeUndefined();
+      expect(validOrderWithNulls.data.couponCode).toBeUndefined();
+    }
   });
 });

@@ -185,17 +185,71 @@ export async function getAuthoritativeOwnerSubscription(ownerId: string) {
   };
 }
 
+export function computeCouponDiscountAmounts(params: {
+  baseAmountInPaise: number;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  maxDiscountInPaise?: number | null;
+}) {
+  let discountInPaise =
+    params.discountType === "percentage"
+      ? Math.floor((params.baseAmountInPaise * params.discountValue) / 100)
+      : params.discountValue;
+
+  if (
+    params.maxDiscountInPaise !== null &&
+    params.maxDiscountInPaise !== undefined &&
+    discountInPaise > params.maxDiscountInPaise
+  ) {
+    discountInPaise = params.maxDiscountInPaise;
+  }
+  discountInPaise = Math.max(0, Math.min(discountInPaise, params.baseAmountInPaise));
+
+  return {
+    discountInPaise,
+    finalAmountInPaise: Math.max(0, params.baseAmountInPaise - discountInPaise),
+  };
+}
+
+export async function resolveActiveSubscriptionPlan(params: {
+  planId?: string | null;
+  planCode?: string | null;
+}) {
+  const db = getDb();
+  const cleanPlanId = params.planId?.trim();
+  const cleanPlanCode = params.planCode?.trim().toLowerCase();
+
+  const [plan] = await db
+    .select()
+    .from(subscriptionPlans)
+    .where(
+      cleanPlanId
+        ? and(eq(subscriptionPlans.id, cleanPlanId), eq(subscriptionPlans.isActive, true))
+        : cleanPlanCode
+          ? and(eq(subscriptionPlans.code, cleanPlanCode), eq(subscriptionPlans.isActive, true))
+          : eq(subscriptionPlans.isActive, true)
+    )
+    .orderBy(subscriptionPlans.sortOrder)
+    .limit(1);
+
+  if (!plan) {
+    throw new ApiError(404, "PLAN_NOT_FOUND", "Selected subscription plan was not found or is inactive");
+  }
+
+  return plan;
+}
+
 export async function calculateDiscountWithCoupon(params: {
   planCode: string;
   baseAmountInPaise: number;
-  couponCode?: string;
+  couponCode?: string | null;
 }) {
-  if (!params.couponCode) {
+  const normalizedCode = params.couponCode?.toUpperCase().trim() || "";
+  if (!normalizedCode) {
     return { coupon: null, discountInPaise: 0, finalAmountInPaise: params.baseAmountInPaise };
   }
 
   const db = getDb();
-  const normalizedCode = params.couponCode.toUpperCase().trim();
   const now = new Date();
 
   const [coupon] = await db
@@ -220,20 +274,75 @@ export async function calculateDiscountWithCoupon(params: {
     throw new ApiError(400, "COUPON_NOT_ELIGIBLE", "Coupon is not valid for the selected plan");
   }
 
-  let discountInPaise =
-    coupon.discountType === "percentage"
-      ? Math.floor((params.baseAmountInPaise * coupon.discountValue) / 100)
-      : coupon.discountValue;
-
-  if (coupon.maxDiscountInPaise !== null && discountInPaise > coupon.maxDiscountInPaise) {
-    discountInPaise = coupon.maxDiscountInPaise;
-  }
-  discountInPaise = Math.min(discountInPaise, params.baseAmountInPaise);
+  const { discountInPaise, finalAmountInPaise } = computeCouponDiscountAmounts({
+    baseAmountInPaise: params.baseAmountInPaise,
+    discountType: coupon.discountType,
+    discountValue: coupon.discountValue,
+    maxDiscountInPaise: coupon.maxDiscountInPaise,
+  });
 
   return {
     coupon,
     discountInPaise,
-    finalAmountInPaise: Math.max(0, params.baseAmountInPaise - discountInPaise),
+    finalAmountInPaise,
+  };
+}
+
+export async function validateAndroidCoupon(params: {
+  planId?: string | null;
+  planCode?: string | null;
+  couponCode: string;
+}) {
+  const plan = await resolveActiveSubscriptionPlan({
+    planId: params.planId,
+    planCode: params.planCode,
+  });
+
+  const { coupon, discountInPaise, finalAmountInPaise } = await calculateDiscountWithCoupon({
+    planCode: plan.code,
+    baseAmountInPaise: plan.priceInPaise,
+    couponCode: params.couponCode,
+  });
+
+  if (!coupon) {
+    throw new ApiError(400, "INVALID_COUPON", "Coupon code is invalid or inactive");
+  }
+
+  if (finalAmountInPaise <= 0) {
+    throw new ApiError(
+      400,
+      "ZERO_AMOUNT_ORDER",
+      "Discount reduces payable amount to zero; contact support for complimentary activation."
+    );
+  }
+
+  return {
+    valid: true,
+    coupon: {
+      id: coupon.id,
+      code: coupon.code,
+      title: coupon.title,
+      description: coupon.description,
+      campaignType: coupon.campaignType,
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+      maxDiscountInPaise: coupon.maxDiscountInPaise,
+      eligiblePlanCodes: coupon.eligiblePlanCodes,
+      expiryDate: coupon.expiryDate.toISOString(),
+    },
+    plan: {
+      id: plan.id,
+      code: plan.code,
+      name: plan.name,
+      billingCycle: plan.billingCycle,
+      durationDays: plan.durationDays,
+      priceInPaise: plan.priceInPaise,
+      currency: plan.currency,
+    },
+    originalAmountInPaise: plan.priceInPaise,
+    discountInPaise,
+    finalAmountInPaise,
+    currency: plan.currency,
   };
 }
 
@@ -277,21 +386,10 @@ export async function createAndroidPaymentOrder(params: {
     };
   }
 
-  const [plan] = await db
-    .select()
-    .from(subscriptionPlans)
-    .where(
-      params.planId
-        ? and(eq(subscriptionPlans.id, params.planId), eq(subscriptionPlans.isActive, true))
-        : params.planCode
-          ? and(eq(subscriptionPlans.code, params.planCode), eq(subscriptionPlans.isActive, true))
-          : eq(subscriptionPlans.isActive, true)
-    )
-    .limit(1);
-
-  if (!plan) {
-    throw new ApiError(404, "PLAN_NOT_FOUND", "Selected subscription plan was not found or is inactive");
-  }
+  const plan = await resolveActiveSubscriptionPlan({
+    planId: params.planId,
+    planCode: params.planCode,
+  });
 
   const { coupon, discountInPaise, finalAmountInPaise } = await calculateDiscountWithCoupon({
     planCode: plan.code,

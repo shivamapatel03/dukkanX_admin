@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   computeEffectiveStatus,
   computeDaysRemaining,
+  computeCouponDiscountAmounts,
 } from "@/server/services/subscription.service";
 import { formatInrFromPaise, toCsv } from "@/lib/utils";
 
@@ -35,5 +36,32 @@ describe("DukaanX Subscription & Formatting Logic", () => {
 
     const csv = toCsv(["Name", "Note"], [['Shop "A", Inc.', "Line 1"]]);
     expect(csv).toBe('Name,Note\n"Shop ""A"", Inc.",Line 1');
+  });
+
+  it("computes percentage, capped, and fixed coupon discounts accurately", () => {
+    expect(
+      computeCouponDiscountAmounts({
+        baseAmountInPaise: 300000,
+        discountType: "percentage",
+        discountValue: 20,
+      })
+    ).toEqual({ discountInPaise: 60000, finalAmountInPaise: 240000 });
+
+    expect(
+      computeCouponDiscountAmounts({
+        baseAmountInPaise: 300000,
+        discountType: "percentage",
+        discountValue: 50,
+        maxDiscountInPaise: 50000,
+      })
+    ).toEqual({ discountInPaise: 50000, finalAmountInPaise: 250000 });
+
+    expect(
+      computeCouponDiscountAmounts({
+        baseAmountInPaise: 2900,
+        discountType: "fixed",
+        discountValue: 5000,
+      })
+    ).toEqual({ discountInPaise: 2900, finalAmountInPaise: 0 });
   });
 });

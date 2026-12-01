@@ -318,10 +318,44 @@ export const androidShopSchema = z.object({
 
 export const androidShopPatchSchema = androidShopSchema.partial();
 
+const optionalUuidField = z
+  .string()
+  .nullable()
+  .optional()
+  .transform((v) => {
+    const trimmed = v?.trim();
+    return trimmed ? trimmed : undefined;
+  })
+  .refine((v) => v === undefined || z.string().uuid().safeParse(v).success, {
+    message: "Invalid UUID format for planId",
+  });
+
+const optionalShortStringField = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => {
+      const trimmed = v?.trim();
+      return trimmed ? trimmed : undefined;
+    });
+
+export const androidValidateCouponSchema = z.object({
+  planId: optionalUuidField,
+  planCode: optionalShortStringField(48),
+  couponCode: z
+    .string()
+    .transform((v) => v.toUpperCase().trim())
+    .refine((v) => v.length >= 2 && v.length <= 48, {
+      message: "Please enter a valid coupon code",
+    }),
+});
+
 export const androidCreateOrderSchema = z.object({
-  planId: z.string().uuid().optional(),
-  planCode: z.string().max(48).optional(),
-  couponCode: z.string().max(48).optional(),
+  planId: optionalUuidField,
+  planCode: optionalShortStringField(48),
+  couponCode: optionalShortStringField(48),
   idempotencyKey: z.string().min(8).max(128),
 });
 

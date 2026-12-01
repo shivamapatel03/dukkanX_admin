@@ -178,6 +178,22 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
           responses: { "200": { description: "Verified subscription status" } },
         },
       },
+      "/api/v1/subscription/validate-coupon": {
+        post: {
+          tags: ["Android Subscription & Payment"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Validate coupon code and preview discounted payable amount before checkout",
+          responses: { "200": { description: "Validated coupon & discount breakdown" } },
+        },
+      },
+      "/api/v1/subscription/apply-coupon": {
+        post: {
+          tags: ["Android Subscription & Payment"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Alias of validate-coupon to preview coupon discount before creating order",
+          responses: { "200": { description: "Validated coupon & discount breakdown" } },
+        },
+      },
       "/api/v1/subscription/create-order": {
         post: {
           tags: ["Android Subscription & Payment"],

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { Bell, CalendarClock, Eye, Mail, Send, Smartphone, XCircle } from "lucide-react";
+import { Bell, CalendarClock, Eye, Send, Smartphone, XCircle } from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import {
   Button,
@@ -64,7 +64,7 @@ export default function NotificationsPage() {
   const [imageUrl, setImageUrl] = useState("");
   const [category, setCategory] = useState("general_announcement");
   const [targetScreen, setTargetScreen] = useState("dashboard");
-  const [channels, setChannels] = useState<"push" | "email" | "both">("both");
+  const [channels] = useState<"push" | "email" | "both">("push");
   const [audienceType, setAudienceType] = useState("all_owners");
   const [selectedOwnerIds, setSelectedOwnerIds] = useState<string[]>([]);
   const [directEmailsInput, setDirectEmailsInput] = useState("");
@@ -230,8 +230,8 @@ export default function NotificationsPage() {
   return (
     <AdminShell>
       <PageHeader
-        title="Notification Centre (Push & Email)"
-        subtitle="Send targeted or bulk FCM push notifications and emails by owner audience or email address"
+        title="Notification Centre (Firebase Push & In-App)"
+        subtitle="Send targeted or bulk Firebase Cloud Messaging push alerts & in-app inbox notifications"
       />
 
       {error && <ErrorBanner message={error} />}
@@ -299,31 +299,9 @@ export default function NotificationsPage() {
               <label className="block text-xs text-[var(--dx-text-secondary)] mb-1">
                 Delivery Channel
               </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={channels === "both" ? "primary" : "outline"}
-                  onClick={() => setChannels("both")}
-                >
-                  Push + Email
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={channels === "push" ? "primary" : "outline"}
-                  onClick={() => setChannels("push")}
-                >
-                  <Smartphone className="h-3 w-3" /> Push Only
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={channels === "email" ? "primary" : "outline"}
-                  onClick={() => setChannels("email")}
-                >
-                  <Mail className="h-3 w-3" /> Email Only
-                </Button>
+              <div className="flex items-center gap-2 rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] px-3 py-2 text-xs text-[var(--dx-lime-text)]">
+                <Smartphone className="h-3.5 w-3.5" />
+                <span>Firebase Push Notification + In-App Inbox</span>
               </div>
             </div>
 

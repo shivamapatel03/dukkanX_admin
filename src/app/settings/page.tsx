@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { KeyRound, Mail, Moon, Send, ShieldCheck, Sun, UserPlus } from "lucide-react";
+import { KeyRound, Moon, ShieldCheck, Sun, UserPlus } from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { formatDateTime } from "@/lib/utils";
@@ -42,7 +42,7 @@ interface SettingsPayload {
     razorpay: { configured: boolean; webhookConfigured: boolean; mode: string; keyIdPrefix: string | null };
     fcm: { configured: boolean; projectId: string | null };
     otp: { provider: string; configured: boolean };
-    email: { configured: boolean; host: string | null };
+    googleOAuth: { provider: string; configured: boolean };
   };
 }
 
@@ -97,14 +97,7 @@ export default function SettingsPage() {
   const [newAdminPassword, setNewAdminPassword] = useState("");
   const [newAdminRole, setNewAdminRole] = useState("support_admin");
 
-  // Email & OTP Monitoring + Test
-  const [testEmailTo, setTestEmailTo] = useState("");
-  const [emailLogs, setEmailLogs] = useState<
-    { id: string; recipientEmail: string; subject: string; purpose: string; provider: string; status: string; createdAt: string }[]
-  >([]);
-  const [adminOtpLogs, setAdminOtpLogs] = useState<
-    { id: string; maskedEmail: string; purpose: string; attempts: number; verifiedAt: string | null; createdAt: string }[]
-  >([]);
+  // OTP Monitoring Logs
   const [mobileOtpLogs, setMobileOtpLogs] = useState<
     { id: string; channel?: string; maskedMobile: string; purpose: string; attempts: number; resendCount: number; verified: boolean; createdAt: string }[]
   >([]);
@@ -117,18 +110,13 @@ export default function SettingsPage() {
         adminFetch<{ admin: AdminProfile }>("/api/admin/auth/me"),
         adminFetch<SettingsPayload>("/api/admin/settings"),
         adminFetch<{
-          emailLogs: typeof emailLogs;
-          adminEmailOtps: typeof adminOtpLogs;
           mobileOtpVerifications: typeof mobileOtpLogs;
         }>("/api/admin/email-otp-logs"),
       ]);
 
       setAdmin(meRes.admin);
       setSettings(settingsRes);
-      setEmailLogs(otpLogsRes.emailLogs);
-      setAdminOtpLogs(otpLogsRes.adminEmailOtps);
       setMobileOtpLogs(otpLogsRes.mobileOtpVerifications);
-      if (!testEmailTo) setTestEmailTo(meRes.admin.email);
 
       const c = settingsRes.config;
       setLatestVer(c.latestAppVersion);
@@ -154,7 +142,7 @@ export default function SettingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [testEmailTo]);
+  }, []);
 
   useEffect(() => {
     loadAll();
@@ -242,41 +230,6 @@ export default function SettingsPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Failed to disable MFA");
-    }
-  }
-
-  async function toggleEmailOtp() {
-    if (!admin) return;
-    setError(null);
-    setSavedMsg(null);
-    try {
-      const next = !admin.emailOtpEnabled;
-      await adminFetch("/api/admin/auth/email-otp/toggle", {
-        method: "POST",
-        body: JSON.stringify({ enabled: next }),
-      });
-      setSavedMsg(`Email OTP 2FA ${next ? "enabled" : "disabled"} for your administrator account.`);
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof ClientApiError ? err.message : "Failed to update Email OTP setting");
-    }
-  }
-
-  async function sendTestEmail(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSavedMsg(null);
-    try {
-      const res = await adminFetch<{ sent: boolean; provider: string }>("/api/admin/email-otp-logs", {
-        method: "POST",
-        body: JSON.stringify({ to: testEmailTo }),
-      });
-      setSavedMsg(
-        `Test email dispatched to ${testEmailTo} via ${res.provider}.`
-      );
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof ClientApiError ? err.message : "Failed to send test email");
     }
   }
 
@@ -430,7 +383,7 @@ export default function SettingsPage() {
               </div>
               <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3">
                 <div className="text-[var(--dx-text-secondary)]">
-                  Email OTP ({settings.integrations.otp.provider})
+                  Twilio Phone OTP ({settings.integrations.otp.provider})
                 </div>
                 <div className="mt-1.5">
                   <StatusBadge
@@ -439,10 +392,10 @@ export default function SettingsPage() {
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3">
-                <div className="text-[var(--dx-text-secondary)]">Transactional SMTP</div>
+                <div className="text-[var(--dx-text-secondary)]">Google OAuth Login</div>
                 <div className="mt-1.5">
                   <StatusBadge
-                    status={settings.integrations.email.configured ? "configured" : "pending"}
+                    status={settings.integrations.googleOAuth.configured ? "configured" : "pending"}
                   />
                 </div>
               </div>
@@ -462,14 +415,6 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    size="sm"
-                    variant={admin?.emailOtpEnabled ? "danger" : "outline"}
-                    onClick={toggleEmailOtp}
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    <span>{admin?.emailOtpEnabled ? "Disable Email OTP" : "Enable Email OTP 2FA"}</span>
-                  </Button>
                   {admin?.mfaEnabled ? (
                     <Button size="sm" variant="danger" onClick={disableMfa}>
                       Disable TOTP MFA
@@ -550,97 +495,35 @@ export default function SettingsPage() {
             )}
           </div>
 
-          {/* Email & OTP Database Audit Logs + Test SMTP */}
-          <Card className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-[var(--dx-text-primary)]">
-                  Email Delivery & OTP Verification Database Logs
-                </h2>
-                <p className="text-[11px] text-[var(--dx-text-secondary)]">
-                  Stored in Neon PostgreSQL (`email_delivery_logs`, `admin_email_otps`, `otp_verifications`). Raw OTP codes are hashed and never displayed.
-                </p>
-              </div>
-              {admin?.roleSlug === "super_admin" && (
-                <form onSubmit={sendTestEmail} className="flex items-center gap-2">
-                  <Input
-                    type="email"
-                    required
-                    value={testEmailTo}
-                    onChange={(e) => setTestEmailTo(e.target.value)}
-                    placeholder="Test email recipient..."
-                    className="w-56"
-                  />
-                  <Button type="submit" size="sm" variant="outline">
-                    <Send className="h-3.5 w-3.5" /> Test Email
-                  </Button>
-                </form>
-              )}
+          {/* Phone SMS OTP Database Audit Logs (Twilio Verify) */}
+          <Card className="space-y-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--dx-text-primary)]">
+                Twilio Phone OTP Verification Logs
+              </h2>
+              <p className="text-[11px] text-[var(--dx-text-secondary)]">
+                Stored in Neon PostgreSQL (`otp_verifications`). Mobile numbers are masked and raw OTP codes are never persisted in plaintext.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
-              <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3 space-y-2">
-                <div className="font-semibold text-[var(--dx-text-primary)]">Recent Email Deliveries</div>
-                {emailLogs.length === 0 ? (
-                  <p className="text-[var(--dx-text-secondary)]">No emails sent yet.</p>
-                ) : (
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {emailLogs.map((l) => (
-                      <div key={l.id} className="flex items-center justify-between gap-2 border-b border-[var(--dx-border)] pb-1.5 last:border-0">
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-[var(--dx-text-primary)]">{l.recipientEmail}</div>
-                          <div className="truncate text-[10px] text-[var(--dx-text-secondary)]">
-                            {l.purpose} · {l.provider} · {formatDateTime(l.createdAt)}
-                          </div>
+            <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3 space-y-2 text-xs">
+              {mobileOtpLogs.length === 0 ? (
+                <p className="text-[var(--dx-text-secondary)]">No phone OTP checks recorded yet.</p>
+              ) : (
+                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                  {mobileOtpLogs.map((m) => (
+                    <div key={m.id} className="flex items-center justify-between gap-2 border-b border-[var(--dx-border)] pb-1.5 last:border-0">
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-[var(--dx-text-primary)]">{m.maskedMobile}</div>
+                        <div className="text-[10px] text-[var(--dx-text-secondary)]">
+                          {m.channel || "mobile"} · {m.purpose} · attempts: {m.attempts} · resends: {m.resendCount} · {formatDateTime(m.createdAt)}
                         </div>
-                        <StatusBadge status={l.status} />
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3 space-y-2">
-                <div className="font-semibold text-[var(--dx-text-primary)]">Admin Email OTPs</div>
-                {adminOtpLogs.length === 0 ? (
-                  <p className="text-[var(--dx-text-secondary)]">No admin email OTPs yet.</p>
-                ) : (
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {adminOtpLogs.map((o) => (
-                      <div key={o.id} className="flex items-center justify-between gap-2 border-b border-[var(--dx-border)] pb-1.5 last:border-0">
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-[var(--dx-text-primary)]">{o.maskedEmail}</div>
-                          <div className="text-[10px] text-[var(--dx-text-secondary)]">
-                            {o.purpose} · attempts: {o.attempts} · {formatDateTime(o.createdAt)}
-                          </div>
-                        </div>
-                        <StatusBadge status={o.verifiedAt ? "verified" : "pending"} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3 space-y-2">
-                <div className="font-semibold text-[var(--dx-text-primary)]">Owner Email OTPs</div>
-                {mobileOtpLogs.length === 0 ? (
-                  <p className="text-[var(--dx-text-secondary)]">No owner email OTPs yet.</p>
-                ) : (
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {mobileOtpLogs.map((m) => (
-                      <div key={m.id} className="flex items-center justify-between gap-2 border-b border-[var(--dx-border)] pb-1.5 last:border-0">
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-[var(--dx-text-primary)]">{m.maskedMobile}</div>
-                          <div className="text-[10px] text-[var(--dx-text-secondary)]">
-                            email · attempts: {m.attempts} · resends: {m.resendCount} · {formatDateTime(m.createdAt)}
-                          </div>
-                        </div>
-                        <StatusBadge status={m.verified ? "verified" : "pending"} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                      <StatusBadge status={m.verified ? "verified" : "pending"} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
 

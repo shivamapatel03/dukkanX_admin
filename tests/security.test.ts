@@ -21,11 +21,15 @@ import { checkRateLimit, resetRateLimit } from "@/server/auth/rate-limit";
 import * as schema from "@/server/db/schema";
 import { buildOpenApiSpec } from "@/server/openapi/spec";
 import { getOtpConfigStatus } from "@/server/integrations/otp";
-import { maskEmailAddress } from "@/server/services/admin-email-otp.service";
+import { normalizePhoneNumber } from "@/server/integrations/twilio";
+import { maskEmailAddress } from "@/lib/utils";
 import {
   adminBannerSchema,
   androidCreateOrderSchema,
+  androidGoogleAuthSchema,
+  androidSendOtpSchema,
   androidValidateCouponSchema,
+  androidVerifyOtpSchema,
 } from "@/server/validators/schemas";
 
 describe("DukaanX Security & RBAC", () => {
@@ -212,12 +216,10 @@ describe("DukaanX Security & RBAC", () => {
     for (const reqPath of requiredPaths) {
       expect(paths).toContain(reqPath);
     }
-    expect(paths).toContain("/api/v1/auth/send-email-otp");
-    expect(paths).toContain("/api/v1/auth/verify-email-otp");
-    expect(paths).toContain("/api/v1/owner/email/send-otp");
-    expect(paths).toContain("/api/v1/owner/email/verify-otp");
-    expect(paths).toContain("/api/admin/auth/email-otp/send");
-    expect(paths).toContain("/api/admin/auth/email-otp/verify");
+    expect(paths).toContain("/api/v1/auth/google");
+    expect(paths).toContain("/api/v1/owner/link-phone/send-otp");
+    expect(paths).toContain("/api/v1/owner/link-phone");
+    expect(paths).toContain("/api/v1/owner/link-google");
     expect(paths).toContain("/api/admin/email-otp-logs");
     expect(paths).toContain("/api/v1/banners");
     expect(paths).toContain("/api/v1/banners/{id}/image");
@@ -226,12 +228,39 @@ describe("DukaanX Security & RBAC", () => {
     expect(paths).toContain("/api/admin/banners/{id}");
   });
 
-  it("includes admin email OTP & delivery log tables and masks emails safely", () => {
-    expect(schema.adminEmailOtps).toBeDefined();
-    expect(schema.emailDeliveryLogs).toBeDefined();
+  it("supports Twilio Verify OTP, Google OAuth schema, and E.164 phone normalization", () => {
+    expect(schema.shopOwners.googleSub).toBeDefined();
     expect(schema.promotionalBanners).toBeDefined();
     expect(maskEmailAddress("admin@dukaanx.in")).toBe("ad***@dukaanx.in");
-    expect(getOtpConfigStatus().provider).toBe("email-smtp");
+    expect(getOtpConfigStatus().provider).toBe("twilio-verify");
+
+    expect(normalizePhoneNumber("+91", "9876543210")).toEqual({
+      countryCode: "+91",
+      mobileNumber: "9876543210",
+      fullMobile: "+919876543210",
+    });
+    expect(normalizePhoneNumber("+91", "+91 98765 43210")).toEqual({
+      countryCode: "+91",
+      mobileNumber: "9876543210",
+      fullMobile: "+919876543210",
+    });
+    expect(() => normalizePhoneNumber("+91", "12345")).toThrow();
+
+    expect(
+      androidSendOtpSchema.safeParse({ countryCode: "+91", mobileNumber: "9876543210" }).success
+    ).toBe(true);
+    expect(
+      androidVerifyOtpSchema.safeParse({
+        countryCode: "+91",
+        mobileNumber: "9876543210",
+        otp: "123456",
+      }).success
+    ).toBe(true);
+    expect(
+      androidGoogleAuthSchema.safeParse({
+        idToken: "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig",
+      }).success
+    ).toBe(true);
   });
 
   it("validates image-only banners, text-card themed banners, and redirect URLs", () => {
@@ -309,7 +338,7 @@ describe("DukaanX Security & RBAC", () => {
       androidValidateCouponSchema.safeParse({
         planCode: "yearly",
         couponCode: " ",
-      }).success
+      }).success,
     ).toBe(false);
 
     const validOrderWithNulls = androidCreateOrderSchema.safeParse({

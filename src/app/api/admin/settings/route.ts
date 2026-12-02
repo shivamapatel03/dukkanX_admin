@@ -7,7 +7,7 @@ import { getPlatformConfig } from "@/server/services/config.service";
 import { getRazorpayConfigStatus } from "@/server/integrations/razorpay";
 import { getFcmConfigStatus } from "@/server/integrations/fcm";
 import { getOtpConfigStatus } from "@/server/integrations/otp";
-import { getEmailConfigStatus } from "@/server/integrations/email";
+import { getGoogleOAuthConfigStatus } from "@/server/integrations/google";
 import { isDatabaseConfigured } from "@/server/db";
 import { recordAdminAuditLog } from "@/server/services/audit";
 
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
         razorpay: getRazorpayConfigStatus(),
         fcm: getFcmConfigStatus(),
         otp: getOtpConfigStatus(),
-        email: getEmailConfigStatus(),
+        googleOAuth: getGoogleOAuthConfigStatus(),
       },
     });
   } catch (error) {

@@ -5,7 +5,6 @@ import { supportTickets } from "@/server/db/schema";
 import { apiOk, handleApiError, requireOwner } from "@/server/auth/guards";
 import { androidSupportCreateSchema } from "@/server/validators/schemas";
 import { recordOwnerActivityEvent } from "@/server/services/audit";
-import { sendSupportEmailNotification } from "@/server/services/owner-email.service";
 
 export async function GET(request: Request) {
   try {
@@ -53,18 +52,6 @@ export async function POST(request: Request) {
       description: `Submitted support ticket ${ticket.ticketNumber}: ${ticket.subject}`,
       metadata: { ticketId: ticket.id },
     });
-
-    if (owner.email) {
-      void sendSupportEmailNotification({
-        to: owner.email,
-        ownerName: owner.fullName || "Shop Owner",
-        ownerId: owner.id,
-        ticketNumber: ticket.ticketNumber,
-        subject: ticket.subject,
-        message: ticket.message,
-        isReply: false,
-      });
-    }
 
     return apiOk({ ticket }, 201);
   } catch (error) {

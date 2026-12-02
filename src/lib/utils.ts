@@ -51,6 +51,14 @@ export function maskMobile(mobile: string | null | undefined): string {
   return `${mobile.slice(0, 3)}****${mobile.slice(-3)}`;
 }
 
+export function maskEmailAddress(email: string | null | undefined): string {
+  if (!email) return "—";
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return email;
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
 export function escapeCsvCell(value: unknown): string {
   const str = value === null || value === undefined ? "" : String(value);
   if (str.includes(",") || str.includes('"') || str.includes("\n")) {

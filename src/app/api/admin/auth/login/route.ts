@@ -13,7 +13,6 @@ import {
 import { checkRateLimit, getClientIp, resetRateLimit } from "@/server/auth/rate-limit";
 import { ApiError, attachAdminAuthCookies, handleApiError } from "@/server/auth/guards";
 import { recordAdminAuditLog } from "@/server/services/audit";
-import { dispatchAdminEmailOtp } from "@/server/services/admin-email-otp.service";
 
 export async function POST(request: Request) {
   try {
@@ -112,28 +111,6 @@ export async function POST(request: Request) {
           mfaRequired: true,
           mfaType: "totp",
           mfaToken,
-        },
-      });
-    }
-
-    // If Email OTP 2FA is enabled, dispatch 6-digit OTP to admin email and return challenge
-    if (user.emailOtpEnabled) {
-      const otpDispatch = await dispatchAdminEmailOtp({
-        email: user.email,
-        purpose: "mfa_2fa",
-        ipAddress: ip,
-        request,
-      });
-      const mfaToken = await signAdminMfaPendingToken(user.id, user.email);
-      return NextResponse.json({
-        success: true,
-        data: {
-          mfaRequired: true,
-          mfaType: "email_otp",
-          mfaToken,
-          email: user.email,
-          maskedEmail: otpDispatch.maskedEmail,
-          provider: otpDispatch.provider,
         },
       });
     }

@@ -33,26 +33,6 @@ export const adminChangePasswordSchema = z.object({
   newPassword: z.string().min(8).max(200),
 });
 
-export const adminSendEmailOtpSchema = z.object({
-  email: z.string().email().max(255),
-  purpose: z.enum(["login", "mfa_2fa", "reset_password", "enable_2fa"]).default("login"),
-});
-
-export const adminVerifyEmailOtpSchema = z.object({
-  email: z.string().email().max(255).optional(),
-  mfaToken: z.string().min(10).optional(),
-  code: z.string().regex(/^\d{6}$/, "6-digit Email OTP code required"),
-  purpose: z.enum(["login", "mfa_2fa", "reset_password"]).default("login"),
-});
-
-export const adminToggleEmailOtpSchema = z.object({
-  enabled: z.boolean(),
-});
-
-export const adminTestEmailSchema = z.object({
-  to: z.string().email().max(255),
-});
-
 // ==========================================
 // Admin Owners & Shops
 // ==========================================
@@ -168,7 +148,7 @@ export const adminNotificationSchema = z.object({
     "inactive_users",
     "custom",
   ]),
-  channels: z.enum(["push", "email", "both"]).default("both"),
+  channels: z.enum(["push", "email", "both"]).default("push"),
   targetOwnerIds: z.array(z.string().uuid()).default([]),
   targetEmails: z.array(z.string().email().max(255)).default([]),
   scheduledFor: z.string().datetime().optional(),
@@ -248,52 +228,44 @@ export const adminUpdateUserSchema = z.object({
 // Android App (/api/v1/*) Schemas
 // ==========================================
 
+const androidDevicePayloadSchema = z
+  .object({
+    deviceIdentifier: z.string().min(4).max(160),
+    deviceModel: z.string().min(1).max(160),
+    androidVersion: z.string().min(1).max(40),
+    appVersion: z.string().min(1).max(40),
+    appVersionCode: z.number().int().optional(),
+    fcmToken: z.string().max(4096).optional(),
+  })
+  .optional();
+
 export const androidSendOtpSchema = z.object({
-  email: z.string().email("Valid email address required").max(255),
+  countryCode: z.string().max(10).optional().default("+91"),
+  mobileNumber: z.string().min(6, "Valid mobile number required").max(24),
   isResend: z.boolean().optional().default(false),
 });
 
 export const androidVerifyOtpSchema = z.object({
-  email: z.string().email("Valid email address required").max(255),
-  otp: z.string().regex(/^\d{6}$/, "Valid 6-digit OTP code required"),
+  countryCode: z.string().max(10).optional().default("+91"),
+  mobileNumber: z.string().min(6, "Valid mobile number required").max(24),
+  otp: z.string().regex(/^\d{4,8}$/, "Valid OTP code required"),
   ownerName: z.string().max(160).optional(),
-  device: z
-    .object({
-      deviceIdentifier: z.string().min(4).max(160),
-      deviceModel: z.string().min(1).max(160),
-      androidVersion: z.string().min(1).max(40),
-      appVersion: z.string().min(1).max(40),
-      appVersionCode: z.number().int().optional(),
-      fcmToken: z.string().max(4096).optional(),
-    })
-    .optional(),
+  device: androidDevicePayloadSchema,
 });
 
-export const androidSendEmailOtpSchema = z.object({
-  email: z.string().email("Valid email address required").max(255),
-  purpose: z.enum(["owner_email_auth", "owner_email_verify"]).default("owner_email_auth"),
-  isResend: z.boolean().optional().default(false),
+export const androidGoogleAuthSchema = z.object({
+  idToken: z.string().min(20, "Valid Google ID token required"),
+  device: androidDevicePayloadSchema,
 });
 
-export const androidVerifyEmailOtpSchema = z.object({
-  email: z.string().email("Valid email address required").max(255),
-  otp: z.string().regex(/^\d{6}$/, "Valid 6-digit OTP code required"),
-  ownerName: z.string().max(160).optional(),
-  device: z
-    .object({
-      deviceIdentifier: z.string().min(4).max(160),
-      deviceModel: z.string().min(1).max(160),
-      androidVersion: z.string().min(1).max(40),
-      appVersion: z.string().min(1).max(40),
-      appVersionCode: z.number().int().optional(),
-      fcmToken: z.string().max(4096).optional(),
-    })
-    .optional(),
+export const androidLinkPhoneSchema = z.object({
+  countryCode: z.string().max(10).optional().default("+91"),
+  mobileNumber: z.string().min(6, "Valid mobile number required").max(24),
+  otp: z.string().regex(/^\d{4,8}$/, "Valid OTP code required"),
 });
 
-export const androidOwnerEmailVerifySchema = z.object({
-  email: z.string().email("Valid email address required").max(255),
-  otp: z.string().regex(/^\d{6}$/, "Valid 6-digit OTP code required"),
+export const androidLinkGoogleSchema = z.object({
+  idToken: z.string().min(20, "Valid Google ID token required"),
 });
 
 export const androidRefreshTokenSchema = z.object({

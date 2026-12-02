@@ -10,7 +10,6 @@ import {
   notificationRecipients,
 } from "@/server/db/schema";
 import { sendFcmMulticast } from "@/server/integrations/fcm";
-import { sendTransactionalEmail } from "@/server/integrations/email";
 
 export type AudienceType =
   | "individual"
@@ -28,7 +27,7 @@ export type NotificationChannels = "push" | "email" | "both";
 export async function resolveAudienceOwnerIds(
   audienceType: AudienceType,
   explicitOwnerIds: string[] = [],
-  targetEmails: string[] = []
+  targetEmails: string[] = [],
 ): Promise<string[]> {
   const db = getDb();
   const matchedIds = new Set<string>();
@@ -38,14 +37,24 @@ export async function resolveAudienceOwnerIds(
       const rows = await db
         .select({ id: shopOwners.id })
         .from(shopOwners)
-        .where(and(inArray(shopOwners.id, explicitOwnerIds), isNull(shopOwners.deletedAt)));
+        .where(
+          and(
+            inArray(shopOwners.id, explicitOwnerIds),
+            isNull(shopOwners.deletedAt),
+          ),
+        );
       for (const r of rows) matchedIds.add(r.id);
     }
   } else if (audienceType === "all_owners") {
     const rows = await db
       .select({ id: shopOwners.id })
       .from(shopOwners)
-      .where(and(isNull(shopOwners.deletedAt), eq(shopOwners.accountStatus, "active")));
+      .where(
+        and(
+          isNull(shopOwners.deletedAt),
+          eq(shopOwners.accountStatus, "active"),
+        ),
+      );
     for (const r of rows) matchedIds.add(r.id);
   } else if (audienceType === "inactive_users") {
     const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
@@ -55,8 +64,8 @@ export async function resolveAudienceOwnerIds(
       .where(
         and(
           isNull(shopOwners.deletedAt),
-          sql`(${shopOwners.lastActiveAt} IS NULL OR ${shopOwners.lastActiveAt} < ${fourteenDaysAgo})`
-        )
+          sql`(${shopOwners.lastActiveAt} IS NULL OR ${shopOwners.lastActiveAt} < ${fourteenDaysAgo})`,
+        ),
       );
     for (const r of rows) matchedIds.add(r.id);
   } else {
@@ -69,7 +78,10 @@ export async function resolveAudienceOwnerIds(
         createdAt: subscriptions.createdAt,
       })
       .from(subscriptions)
-      .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+      .innerJoin(
+        subscriptionPlans,
+        eq(subscriptions.planId, subscriptionPlans.id),
+      )
       .innerJoin(shopOwners, eq(subscriptions.ownerId, shopOwners.id))
       .where(isNull(shopOwners.deletedAt))
       .orderBy(desc(subscriptions.createdAt));
@@ -94,9 +106,15 @@ export async function resolveAudienceOwnerIds(
         (sub.status === "active" || sub.status === "expiring_soon")
       ) {
         matchedIds.add(ownerId);
-      } else if (audienceType === "expired_subscribers" && sub.status === "expired") {
+      } else if (
+        audienceType === "expired_subscribers" &&
+        sub.status === "expired"
+      ) {
         matchedIds.add(ownerId);
-      } else if (audienceType === "trial_users" && sub.status === "free_trial") {
+      } else if (
+        audienceType === "trial_users" &&
+        sub.status === "free_trial"
+      ) {
         matchedIds.add(ownerId);
       } else if (
         audienceType === "monthly_users" &&
@@ -115,13 +133,20 @@ export async function resolveAudienceOwnerIds(
   }
 
   // Also resolve any owners matched by direct email addresses
-  const normalizedEmails = targetEmails.map((e) => e.toLowerCase().trim()).filter(Boolean);
+  const normalizedEmails = targetEmails
+    .map((e) => e.toLowerCase().trim())
+    .filter(Boolean);
 
   if (normalizedEmails.length > 0) {
     const contactMatches = await db
       .select({ id: shopOwners.id })
       .from(shopOwners)
-      .where(and(isNull(shopOwners.deletedAt), inArray(shopOwners.email, normalizedEmails)));
+      .where(
+        and(
+          isNull(shopOwners.deletedAt),
+          inArray(shopOwners.email, normalizedEmails),
+        ),
+      );
     for (const m of contactMatches) matchedIds.add(m.id);
   }
 
@@ -130,10 +155,10 @@ export async function resolveAudienceOwnerIds(
 
 export async function resolveRecipientEmails(
   ownerIds: string[],
-  directEmails: string[] = []
+  directEmails: string[] = [],
 ): Promise<string[]> {
   const emailSet = new Set<string>(
-    directEmails.map((e) => e.toLowerCase().trim()).filter(Boolean)
+    directEmails.map((e) => e.toLowerCase().trim()).filter(Boolean),
   );
 
   if (ownerIds.length > 0) {
@@ -156,13 +181,13 @@ export async function previewNotificationAudience(
   audienceType: AudienceType,
   explicitOwnerIds: string[] = [],
   targetEmails: string[] = [],
-  channels: NotificationChannels = "both"
+  channels: NotificationChannels = "both",
 ) {
   const db = getDb();
   const ownerIds = await resolveAudienceOwnerIds(
     audienceType,
     explicitOwnerIds,
-    targetEmails
+    targetEmails,
   );
   const resolvedEmails = await resolveRecipientEmails(ownerIds, targetEmails);
 
@@ -188,8 +213,8 @@ export async function previewNotificationAudience(
           .where(
             and(
               inArray(deviceNotificationTokens.ownerId, ownerIds),
-              eq(deviceNotificationTokens.tokenStatus, "active")
-            )
+              eq(deviceNotificationTokens.tokenStatus, "active"),
+            ),
           )
       : [];
 
@@ -222,21 +247,19 @@ export async function dispatchNotificationCampaign(campaignId: string) {
     .set({ status: "sending", updatedAt: now })
     .where(eq(notificationCampaigns.id, campaignId));
 
-  const channels = (campaign.channels || "push") as NotificationChannels;
   const ownerIds = await resolveAudienceOwnerIds(
     campaign.audienceType as AudienceType,
     campaign.targetOwnerIds,
-    campaign.targetEmails
+    campaign.targetEmails,
   );
-  const resolvedEmails = await resolveRecipientEmails(ownerIds, campaign.targetEmails);
 
   let sentCount = 0;
   let failedCount = 0;
-  let emailSentCount = 0;
-  let emailFailedCount = 0;
+  const emailSentCount = 0;
+  const emailFailedCount = 0;
 
   // 1. Push + In-App Delivery
-  if ((channels === "push" || channels === "both") && ownerIds.length > 0) {
+  if (ownerIds.length > 0) {
     const activeTokens = await db
       .select({
         tokenId: deviceNotificationTokens.id,
@@ -245,14 +268,17 @@ export async function dispatchNotificationCampaign(campaignId: string) {
         fcmToken: deviceNotificationTokens.fcmToken,
       })
       .from(deviceNotificationTokens)
-      .innerJoin(ownerDevices, eq(deviceNotificationTokens.deviceId, ownerDevices.id))
+      .innerJoin(
+        ownerDevices,
+        eq(deviceNotificationTokens.deviceId, ownerDevices.id),
+      )
       .where(
         and(
           inArray(deviceNotificationTokens.ownerId, ownerIds),
           eq(deviceNotificationTokens.tokenStatus, "active"),
           isNull(ownerDevices.deletedAt),
-          eq(ownerDevices.isActive, true)
-        )
+          eq(ownerDevices.isActive, true),
+        ),
       );
 
     const tokenStrings = activeTokens.map((t) => t.fcmToken);
@@ -313,7 +339,8 @@ export async function dispatchNotificationCampaign(campaignId: string) {
           ownerId,
           deviceId: null,
           deliveryStatus: "sent",
-          errorMessage: "In-app notification only (no active FCM token registered)",
+          errorMessage:
+            "In-app notification only (no active FCM token registered)",
           sentAt: now,
         });
         sentCount += 1;
@@ -321,34 +348,7 @@ export async function dispatchNotificationCampaign(campaignId: string) {
     }
   }
 
-  // 2. Email Delivery (SMTP / Dev Console)
-  if ((channels === "email" || channels === "both") && resolvedEmails.length > 0) {
-    for (const recipientEmail of resolvedEmails) {
-      try {
-        const res = await sendTransactionalEmail({
-          to: recipientEmail,
-          subject: campaign.title,
-          purpose: `campaign_${campaign.category}`,
-          adminUserId: campaign.createdByAdminId,
-          text: `${campaign.title}\n\n${campaign.message}\n\n— DukaanX Platform Team`,
-          html: `<div style="font-family:Inter,Arial,sans-serif;background:#050900;color:#ffffff;padding:24px;border-radius:12px;border:1px solid #303030;">
-            <div style="font-size:12px;font-weight:700;color:#A3F45B;text-transform:uppercase;letter-spacing:1px;">DukaanX Notification</div>
-            <h2 style="margin:8px 0 12px;font-size:18px;color:#ffffff;">${campaign.title}</h2>
-            <p style="color:#d4d4d4;font-size:14px;line-height:1.5;white-space:pre-line;">${campaign.message}</p>
-            ${campaign.imageUrl ? `<img src="${campaign.imageUrl}" alt="" style="max-width:100%;border-radius:8px;margin-top:12px;" />` : ""}
-            <div style="margin-top:18px;padding-top:12px;border-top:1px solid #303030;font-size:11px;color:#A5A5A5;">Sent by DukaanX Super Admin · Category: ${campaign.category.replace(/_/g, " ")}</div>
-          </div>`,
-        });
-
-        if (res.sent) emailSentCount += 1;
-        else emailFailedCount += 1;
-      } catch {
-        emailFailedCount += 1;
-      }
-    }
-  }
-
-  const totalTargeted = Math.max(ownerIds.length, resolvedEmails.length);
+  const totalTargeted = ownerIds.length;
 
   const [finalCampaign] = await db
     .update(notificationCampaigns)
@@ -378,8 +378,8 @@ export async function processDueScheduledCampaigns() {
     .where(
       and(
         eq(notificationCampaigns.status, "scheduled"),
-        lt(notificationCampaigns.scheduledFor, now)
-      )
+        lt(notificationCampaigns.scheduledFor, now),
+      ),
     );
 
   const dispatched: string[] = [];

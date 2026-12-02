@@ -30,7 +30,7 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
       },
     },
     tags: [
-      { name: "Android Auth", description: "Email OTP verification & session refresh" },
+      { name: "Android Auth", description: "Google OAuth Sign-In, Twilio SMS OTP verification & session refresh" },
       { name: "Android Owner & Shop", description: "Owner profile, status, and shop registration" },
       { name: "Android Subscription & Payment", description: "Dynamic plans, Razorpay orders & verification" },
       { name: "Android Devices & Notifications", description: "Device registration, FCM token sync, inbox" },
@@ -43,63 +43,79 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
     ],
     paths: {
       // Android Auth
-      "/api/v1/auth/send-otp": {
+      "/api/v1/auth/google": {
         post: {
           tags: ["Android Auth"],
-          summary: "Send 6-digit Email OTP (alias for /api/v1/auth/send-email-otp)",
+          summary: "Verify Google OAuth ID Token, create/retrieve shop owner, and issue session tokens",
           requestBody: {
             required: true,
             content: {
               "application/json": {
                 schema: {
                   type: "object",
-                  required: ["email"],
+                  required: ["idToken"],
                   properties: {
-                    email: { type: "string", format: "email", example: "owner@shop.com" },
+                    idToken: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          responses: { "200": { description: "Authenticated owner session + subscription status" } },
+        },
+      },
+      "/api/v1/auth/send-otp": {
+        post: {
+          tags: ["Android Auth"],
+          summary: "Send Phone SMS OTP via Twilio Verify v2 API",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["mobileNumber"],
+                  properties: {
+                    countryCode: { type: "string", default: "+91", example: "+91" },
+                    mobileNumber: { type: "string", example: "9876543210" },
                     isResend: { type: "boolean", default: false },
                   },
                 },
               },
             },
           },
-          responses: { "200": { description: "Email OTP dispatched" }, "429": { description: "Rate limited" } },
+          responses: { "200": { description: "Twilio SMS OTP dispatched" }, "429": { description: "Rate limited" } },
         },
       },
       "/api/v1/auth/verify-otp": {
         post: {
           tags: ["Android Auth"],
-          summary: "Verify Email OTP, create/retrieve owner, issue secure session tokens",
+          summary: "Verify Twilio SMS OTP, create/retrieve owner, issue secure session tokens",
           responses: { "200": { description: "Authenticated owner session + subscription status" } },
         },
       },
-      "/api/v1/auth/send-email-otp": {
-        post: {
-          tags: ["Android Auth"],
-          summary: "Send 6-digit Email OTP to shop owner via transactional SMTP",
-          responses: { "200": { description: "Email OTP dispatched" }, "429": { description: "Rate limited" } },
-        },
-      },
-      "/api/v1/auth/verify-email-otp": {
-        post: {
-          tags: ["Android Auth"],
-          summary: "Verify 6-digit Email OTP and authenticate shop owner",
-          responses: { "200": { description: "Authenticated owner session + subscription status" } },
-        },
-      },
-      "/api/v1/owner/email/send-otp": {
+      "/api/v1/owner/link-phone/send-otp": {
         post: {
           tags: ["Android Owner & Shop"],
           security: [{ OwnerBearerAuth: [] }],
-          summary: "Send Email OTP to verify or update authenticated owner email",
-          responses: { "200": { description: "Email OTP dispatched" } },
+          summary: "Send Twilio SMS OTP to link a phone number to an existing owner account",
+          responses: { "200": { description: "SMS OTP dispatched" } },
         },
       },
-      "/api/v1/owner/email/verify-otp": {
+      "/api/v1/owner/link-phone": {
         post: {
           tags: ["Android Owner & Shop"],
           security: [{ OwnerBearerAuth: [] }],
-          summary: "Verify Email OTP and mark authenticated owner email verified",
-          responses: { "200": { description: "Email verified" } },
+          summary: "Verify Twilio SMS OTP and link mobile number to authenticated owner",
+          responses: { "200": { description: "Phone linked" } },
+        },
+      },
+      "/api/v1/owner/link-google": {
+        post: {
+          tags: ["Android Owner & Shop"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Verify Google ID token and link Google account to authenticated owner",
+          responses: { "200": { description: "Google account linked" } },
         },
       },
       "/api/v1/auth/refresh": {
@@ -331,18 +347,8 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
       "/api/admin/auth/mfa/verify": {
         post: { tags: ["Admin Auth"], summary: "Verify TOTP code during admin login", responses: { "200": { description: "Authenticated" } } },
       },
-      "/api/admin/auth/email-otp/send": {
-        post: { tags: ["Admin Auth"], summary: "Send 6-digit Admin Email OTP for login, 2FA, or password reset", responses: { "200": { description: "Email OTP dispatched" } } },
-      },
-      "/api/admin/auth/email-otp/verify": {
-        post: { tags: ["Admin Auth"], summary: "Verify Admin Email OTP and issue session or reset token", responses: { "200": { description: "Verified" } } },
-      },
-      "/api/admin/auth/email-otp/toggle": {
-        post: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "Enable or disable Email OTP 2FA on admin account", responses: { "200": { description: "Updated" } } },
-      },
       "/api/admin/email-otp-logs": {
-        get: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "View Email delivery & masked Admin/Owner Email OTP verification logs", responses: { "200": { description: "Logs returned" } } },
-        post: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "Send test SMTP email", responses: { "200": { description: "Sent" } } },
+        get: { tags: ["Admin Auth"], security: [{ AdminCookieAuth: [] }], summary: "View masked Twilio Phone OTP verification logs", responses: { "200": { description: "Logs returned" } } },
       },
       "/api/admin/dashboard/overview": {
         get: { tags: ["Admin Dashboard & Analytics"], security: [{ AdminCookieAuth: [] }], summary: "Dashboard KPIs, charts, and recent activity", responses: { "200": { description: "Overview payload" } } },

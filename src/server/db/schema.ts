@@ -129,8 +129,12 @@ export const adminRoles = pgTable("admin_roles", {
   name: varchar("name", { length: 120 }).notNull(),
   description: text("description").notNull().default(""),
   isSystem: boolean("is_system").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
 export const adminPermissions = pgTable(
@@ -141,11 +145,16 @@ export const adminPermissions = pgTable(
       .notNull()
       .references(() => adminRoles.id, { onDelete: "cascade" }),
     permission: varchar("permission", { length: 120 }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("admin_permissions_role_perm_idx").on(table.roleId, table.permission),
-  ]
+    uniqueIndex("admin_permissions_role_perm_idx").on(
+      table.roleId,
+      table.permission,
+    ),
+  ],
 );
 
 export const adminUsers = pgTable(
@@ -167,10 +176,14 @@ export const adminUsers = pgTable(
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     lastLoginIp: varchar("last_login_ip", { length: 64 }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("admin_users_role_idx").on(table.roleId)]
+  (table) => [index("admin_users_role_idx").on(table.roleId)],
 );
 
 export const adminSessions = pgTable(
@@ -185,12 +198,14 @@ export const adminSessions = pgTable(
     userAgent: text("user_agent"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("admin_sessions_user_idx").on(table.adminUserId),
     index("admin_sessions_expires_idx").on(table.expiresAt),
-  ]
+  ],
 );
 
 export const adminPasswordResets = pgTable(
@@ -203,9 +218,11 @@ export const adminPasswordResets = pgTable(
     tokenHash: text("token_hash").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("admin_pw_resets_user_idx").on(table.adminUserId)]
+  (table) => [index("admin_pw_resets_user_idx").on(table.adminUserId)],
 );
 
 export const adminEmailOtps = pgTable(
@@ -223,12 +240,14 @@ export const adminEmailOtps = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     ipAddress: varchar("ip_address", { length: 64 }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("admin_email_otps_user_idx").on(table.adminUserId, table.createdAt),
     index("admin_email_otps_email_idx").on(table.email, table.createdAt),
-  ]
+  ],
 );
 
 export const emailDeliveryLogs = pgTable(
@@ -237,19 +256,27 @@ export const emailDeliveryLogs = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     recipientEmail: varchar("recipient_email", { length: 255 }).notNull(),
     subject: varchar("subject", { length: 240 }).notNull(),
-    purpose: varchar("purpose", { length: 64 }).notNull().default("transactional"),
+    purpose: varchar("purpose", { length: 64 })
+      .notNull()
+      .default("transactional"),
     provider: varchar("provider", { length: 48 }).notNull().default("smtp"),
     status: varchar("status", { length: 32 }).notNull().default("sent"),
     messageId: varchar("message_id", { length: 200 }),
     errorMessage: text("error_message"),
-    adminUserId: uuid("admin_user_id").references(() => adminUsers.id, { onDelete: "set null" }),
-    ownerId: uuid("owner_id").references(() => shopOwners.id, { onDelete: "set null" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    adminUserId: uuid("admin_user_id").references(() => adminUsers.id, {
+      onDelete: "set null",
+    }),
+    ownerId: uuid("owner_id").references(() => shopOwners.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("email_logs_recipient_idx").on(table.recipientEmail, table.createdAt),
     index("email_logs_created_idx").on(table.createdAt),
-  ]
+  ],
 );
 
 // ==========================================
@@ -263,25 +290,38 @@ export const shopOwners = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     ownerCode: varchar("owner_code", { length: 32 }).notNull().unique(),
     fullName: varchar("full_name", { length: 160 }).notNull().default(""),
-    countryCode: varchar("country_code", { length: 10 }).notNull().default("+91"),
+    countryCode: varchar("country_code", { length: 10 })
+      .notNull()
+      .default("+91"),
     mobileNumber: varchar("mobile_number", { length: 20 }),
     fullMobile: varchar("full_mobile", { length: 30 }).unique(),
     email: varchar("email", { length: 255 }).unique(),
     emailVerified: boolean("email_verified").notNull().default(false),
-    accountStatus: ownerAccountStatusEnum("account_status").notNull().default("active"),
-    verificationStatus: verificationStatusEnum("verification_status").notNull().default("verified"),
+    googleSub: varchar("google_sub", { length: 128 }).unique(),
+    accountStatus: ownerAccountStatusEnum("account_status")
+      .notNull()
+      .default("active"),
+    verificationStatus: verificationStatusEnum("verification_status")
+      .notNull()
+      .default("verified"),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
-    registeredAt: timestamp("registered_at", { withTimezone: true }).defaultNow().notNull(),
+    registeredAt: timestamp("registered_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("shop_owners_status_idx").on(table.accountStatus),
     index("shop_owners_registered_idx").on(table.registeredAt),
     index("shop_owners_last_active_idx").on(table.lastActiveAt),
-  ]
+  ],
 );
 
 export const shops = pgTable(
@@ -292,7 +332,9 @@ export const shops = pgTable(
       .notNull()
       .references(() => shopOwners.id, { onDelete: "cascade" }),
     shopName: varchar("shop_name", { length: 200 }).notNull(),
-    shopType: varchar("shop_type", { length: 100 }).notNull().default("Retail Store"),
+    shopType: varchar("shop_type", { length: 100 })
+      .notNull()
+      .default("Retail Store"),
     shopAddress: text("shop_address").notNull().default(""),
     city: varchar("city", { length: 120 }).notNull().default(""),
     state: varchar("state", { length: 120 }).notNull().default(""),
@@ -301,10 +343,14 @@ export const shops = pgTable(
     contactNumber: varchar("contact_number", { length: 30 }),
     isPrimary: boolean("is_primary").notNull().default(true),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("shops_owner_idx").on(table.ownerId)]
+  (table) => [index("shops_owner_idx").on(table.ownerId)],
 );
 
 export const ownerDevices = pgTable(
@@ -319,19 +365,32 @@ export const ownerDevices = pgTable(
     androidVersion: varchar("android_version", { length: 40 }).notNull(),
     appVersion: varchar("app_version", { length: 40 }).notNull(),
     appVersionCode: integer("app_version_code"),
-    registeredAt: timestamp("registered_at", { withTimezone: true }).defaultNow().notNull(),
-    lastActiveAt: timestamp("last_active_at", { withTimezone: true }).defaultNow().notNull(),
-    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }).defaultNow().notNull(),
+    registeredAt: timestamp("registered_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lastActiveAt: timestamp("last_active_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     isActive: boolean("is_active").notNull().default(true),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("owner_devices_owner_ident_idx").on(table.ownerId, table.deviceIdentifier),
+    uniqueIndex("owner_devices_owner_ident_idx").on(
+      table.ownerId,
+      table.deviceIdentifier,
+    ),
     index("owner_devices_app_ver_idx").on(table.appVersion),
     index("owner_devices_last_active_idx").on(table.lastActiveAt),
-  ]
+  ],
 );
 
 export const otpVerifications = pgTable(
@@ -339,7 +398,9 @@ export const otpVerifications = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     channel: varchar("channel", { length: 16 }).notNull().default("mobile"),
-    countryCode: varchar("country_code", { length: 10 }).notNull().default("+91"),
+    countryCode: varchar("country_code", { length: 10 })
+      .notNull()
+      .default("+91"),
     mobileNumber: varchar("mobile_number", { length: 20 }),
     fullMobile: varchar("full_mobile", { length: 30 }),
     email: varchar("email", { length: 255 }),
@@ -351,12 +412,14 @@ export const otpVerifications = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     ipAddress: varchar("ip_address", { length: 64 }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("otp_full_mobile_created_idx").on(table.fullMobile, table.createdAt),
     index("otp_email_created_idx").on(table.email, table.createdAt),
-  ]
+  ],
 );
 
 export const ownerSessions = pgTable(
@@ -366,13 +429,17 @@ export const ownerSessions = pgTable(
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => shopOwners.id, { onDelete: "cascade" }),
-    deviceId: uuid("device_id").references(() => ownerDevices.id, { onDelete: "set null" }),
+    deviceId: uuid("device_id").references(() => ownerDevices.id, {
+      onDelete: "set null",
+    }),
     refreshTokenHash: text("refresh_token_hash").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("owner_sessions_owner_idx").on(table.ownerId)]
+  (table) => [index("owner_sessions_owner_idx").on(table.ownerId)],
 );
 
 export const ownerInternalNotes = pgTable(
@@ -386,9 +453,11 @@ export const ownerInternalNotes = pgTable(
       .notNull()
       .references(() => adminUsers.id),
     note: text("note").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("owner_notes_owner_idx").on(table.ownerId)]
+  (table) => [index("owner_notes_owner_idx").on(table.ownerId)],
 );
 
 // ==========================================
@@ -408,8 +477,12 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   features: jsonb("features").$type<string[]>().notNull().default([]),
   isActive: boolean("is_active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
 export const coupons = pgTable(
@@ -419,22 +492,35 @@ export const coupons = pgTable(
     code: varchar("code", { length: 48 }).notNull().unique(),
     title: varchar("title", { length: 160 }).notNull(),
     description: text("description").notNull().default(""),
-    campaignType: varchar("campaign_type", { length: 60 }).notNull().default("promotional"),
+    campaignType: varchar("campaign_type", { length: 60 })
+      .notNull()
+      .default("promotional"),
     discountType: discountTypeEnum("discount_type").notNull(),
     discountValue: integer("discount_value").notNull(),
     maxDiscountInPaise: integer("max_discount_in_paise"),
-    eligiblePlanCodes: jsonb("eligible_plan_codes").$type<string[]>().notNull().default([]),
+    eligiblePlanCodes: jsonb("eligible_plan_codes")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     usageLimit: integer("usage_limit"),
     usedCount: integer("used_count").notNull().default(0),
     startDate: timestamp("start_date", { withTimezone: true }).notNull(),
     expiryDate: timestamp("expiry_date", { withTimezone: true }).notNull(),
     isActive: boolean("is_active").notNull().default(true),
-    createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
+    createdByAdminId: uuid("created_by_admin_id").references(
+      () => adminUsers.id,
+    ),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("coupons_active_expiry_idx").on(table.isActive, table.expiryDate)]
+  (table) => [
+    index("coupons_active_expiry_idx").on(table.isActive, table.expiryDate),
+  ],
 );
 
 export const subscriptions = pgTable(
@@ -456,24 +542,34 @@ export const subscriptions = pgTable(
     amountInPaise: integer("amount_in_paise").notNull(),
     discountInPaise: integer("discount_in_paise").notNull().default(0),
     couponId: uuid("coupon_id").references(() => coupons.id),
-    lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }).defaultNow().notNull(),
-    createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
+    lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    createdByAdminId: uuid("created_by_admin_id").references(
+      () => adminUsers.id,
+    ),
     notes: text("notes"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("subscriptions_owner_idx").on(table.ownerId),
     index("subscriptions_status_idx").on(table.status),
     index("subscriptions_expiry_idx").on(table.expiryDate),
-  ]
+  ],
 );
 
 export const paymentTransactions = pgTable(
   "payment_transactions",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    transactionRef: varchar("transaction_ref", { length: 64 }).notNull().unique(),
+    transactionRef: varchar("transaction_ref", { length: 64 })
+      .notNull()
+      .unique(),
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => shopOwners.id, { onDelete: "cascade" }),
@@ -485,7 +581,9 @@ export const paymentTransactions = pgTable(
     amountInPaise: integer("amount_in_paise").notNull(),
     discountInPaise: integer("discount_in_paise").notNull().default(0),
     currency: varchar("currency", { length: 8 }).notNull().default("INR"),
-    paymentMethod: varchar("payment_method", { length: 64 }).notNull().default("razorpay"),
+    paymentMethod: varchar("payment_method", { length: 64 })
+      .notNull()
+      .default("razorpay"),
     status: paymentStatusEnum("status").notNull().default("pending"),
     razorpayOrderId: varchar("razorpay_order_id", { length: 128 }).unique(),
     razorpayPaymentId: varchar("razorpay_payment_id", { length: 128 }).unique(),
@@ -497,15 +595,22 @@ export const paymentTransactions = pgTable(
     refundedAt: timestamp("refunded_at", { withTimezone: true }),
     refundAmountInPaise: integer("refund_amount_in_paise"),
     refundReason: text("refund_reason"),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("payments_owner_idx").on(table.ownerId),
     index("payments_status_idx").on(table.status),
     index("payments_created_idx").on(table.createdAt),
-  ]
+  ],
 );
 
 export const paymentWebhookEvents = pgTable(
@@ -519,10 +624,12 @@ export const paymentWebhookEvents = pgTable(
     processed: boolean("processed").notNull().default(false),
     processingError: text("processing_error"),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-    receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     processedAt: timestamp("processed_at", { withTimezone: true }),
   },
-  (table) => [index("webhook_event_type_idx").on(table.eventType)]
+  (table) => [index("webhook_event_type_idx").on(table.eventType)],
 );
 
 export const couponRedemptions = pgTable(
@@ -536,14 +643,18 @@ export const couponRedemptions = pgTable(
       .notNull()
       .references(() => shopOwners.id, { onDelete: "cascade" }),
     subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
-    paymentTransactionId: uuid("payment_transaction_id").references(() => paymentTransactions.id),
+    paymentTransactionId: uuid("payment_transaction_id").references(
+      () => paymentTransactions.id,
+    ),
     discountAppliedInPaise: integer("discount_applied_in_paise").notNull(),
-    redeemedAt: timestamp("redeemed_at", { withTimezone: true }).defaultNow().notNull(),
+    redeemedAt: timestamp("redeemed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("coupon_redemptions_coupon_idx").on(table.couponId),
     index("coupon_redemptions_owner_idx").on(table.ownerId),
-  ]
+  ],
 );
 
 // ==========================================
@@ -558,12 +669,23 @@ export const notificationCampaigns = pgTable(
     message: text("message").notNull(),
     imageUrl: text("image_url"),
     category: notificationCategoryEnum("category").notNull(),
-    targetScreen: varchar("target_screen", { length: 80 }).notNull().default("dashboard"),
+    targetScreen: varchar("target_screen", { length: 80 })
+      .notNull()
+      .default("dashboard"),
     audienceType: notificationAudienceEnum("audience_type").notNull(),
     channels: varchar("channels", { length: 24 }).notNull().default("push"),
-    targetOwnerIds: jsonb("target_owner_ids").$type<string[]>().notNull().default([]),
-    targetEmails: jsonb("target_emails").$type<string[]>().notNull().default([]),
-    targetMobiles: jsonb("target_mobiles").$type<string[]>().notNull().default([]),
+    targetOwnerIds: jsonb("target_owner_ids")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    targetEmails: jsonb("target_emails")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    targetMobiles: jsonb("target_mobiles")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     status: campaignStatusEnum("status").notNull().default("draft"),
     scheduledFor: timestamp("scheduled_for", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -572,14 +694,20 @@ export const notificationCampaigns = pgTable(
     failedCount: integer("failed_count").notNull().default(0),
     emailSentCount: integer("email_sent_count").notNull().default(0),
     emailFailedCount: integer("email_failed_count").notNull().default(0),
-    createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdByAdminId: uuid("created_by_admin_id").references(
+      () => adminUsers.id,
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("notif_campaigns_status_idx").on(table.status),
     index("notif_campaigns_sched_idx").on(table.scheduledFor),
-  ]
+  ],
 );
 
 export const notificationRecipients = pgTable(
@@ -592,19 +720,25 @@ export const notificationRecipients = pgTable(
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => shopOwners.id, { onDelete: "cascade" }),
-    deviceId: uuid("device_id").references(() => ownerDevices.id, { onDelete: "set null" }),
-    deliveryStatus: deliveryStatusEnum("delivery_status").notNull().default("pending"),
+    deviceId: uuid("device_id").references(() => ownerDevices.id, {
+      onDelete: "set null",
+    }),
+    deliveryStatus: deliveryStatusEnum("delivery_status")
+      .notNull()
+      .default("pending"),
     fcmMessageId: varchar("fcm_message_id", { length: 200 }),
     errorMessage: text("error_message"),
     isRead: boolean("is_read").notNull().default(false),
     readAt: timestamp("read_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("notif_recipients_campaign_idx").on(table.campaignId),
     index("notif_recipients_owner_read_idx").on(table.ownerId, table.isRead),
-  ]
+  ],
 );
 
 export const deviceNotificationTokens = pgTable(
@@ -619,15 +753,24 @@ export const deviceNotificationTokens = pgTable(
       .references(() => shopOwners.id, { onDelete: "cascade" }),
     fcmToken: text("fcm_token").notNull(),
     tokenStatus: fcmTokenStatusEnum("token_status").notNull().default("active"),
-    lastRefreshedAt: timestamp("last_refreshed_at", { withTimezone: true }).defaultNow().notNull(),
+    lastRefreshedAt: timestamp("last_refreshed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     lastDeliveryError: text("last_delivery_error"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     uniqueIndex("device_tokens_device_idx").on(table.deviceId),
-    index("device_tokens_owner_status_idx").on(table.ownerId, table.tokenStatus),
-  ]
+    index("device_tokens_owner_status_idx").on(
+      table.ownerId,
+      table.tokenStatus,
+    ),
+  ],
 );
 
 // ==========================================
@@ -648,16 +791,22 @@ export const supportTickets = pgTable(
     status: ticketStatusEnum("status").notNull().default("open"),
     priority: ticketPriorityEnum("priority").notNull().default("medium"),
     assignedAdminId: uuid("assigned_admin_id").references(() => adminUsers.id),
-    lastReplyAt: timestamp("last_reply_at", { withTimezone: true }).defaultNow().notNull(),
+    lastReplyAt: timestamp("last_reply_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("support_tickets_owner_idx").on(table.ownerId),
     index("support_tickets_status_idx").on(table.status),
     index("support_tickets_priority_idx").on(table.priority),
-  ]
+  ],
 );
 
 export const supportReplies = pgTable(
@@ -672,9 +821,11 @@ export const supportReplies = pgTable(
     senderAdminId: uuid("sender_admin_id").references(() => adminUsers.id),
     message: text("message").notNull(),
     isInternalNote: boolean("is_internal_note").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("support_replies_ticket_idx").on(table.ticketId)]
+  (table) => [index("support_replies_ticket_idx").on(table.ticketId)],
 );
 
 // ==========================================
@@ -692,17 +843,22 @@ export const adminActivityLogs = pgTable(
     targetId: varchar("target_id", { length: 128 }),
     targetOwnerId: uuid("target_owner_id").references(() => shopOwners.id),
     summary: text("summary").notNull(),
-    details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+    details: jsonb("details")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     ipAddress: varchar("ip_address", { length: 64 }),
     userAgent: text("user_agent"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("admin_logs_admin_idx").on(table.adminUserId),
     index("admin_logs_action_idx").on(table.actionType),
     index("admin_logs_owner_idx").on(table.targetOwnerId),
     index("admin_logs_created_idx").on(table.createdAt),
-  ]
+  ],
 );
 
 export const ownerActivityEvents = pgTable(
@@ -714,43 +870,62 @@ export const ownerActivityEvents = pgTable(
       .references(() => shopOwners.id, { onDelete: "cascade" }),
     eventType: varchar("event_type", { length: 100 }).notNull(),
     description: text("description").notNull(),
-    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    metadata: jsonb("metadata")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     ipAddress: varchar("ip_address", { length: 64 }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("owner_events_owner_idx").on(table.ownerId),
     index("owner_events_created_idx").on(table.createdAt),
-  ]
+  ],
 );
 
 export const appConfigurations = pgTable("app_configurations", {
   id: uuid("id").defaultRandom().primaryKey(),
   configKey: varchar("config_key", { length: 64 }).notNull().unique(),
-  latestAppVersion: varchar("latest_app_version", { length: 32 }).notNull().default("1.0.0"),
+  latestAppVersion: varchar("latest_app_version", { length: 32 })
+    .notNull()
+    .default("1.0.0"),
   latestVersionCode: integer("latest_version_code").notNull().default(1),
-  minSupportedVersion: varchar("min_supported_version", { length: 32 }).notNull().default("1.0.0"),
-  minSupportedVersionCode: integer("min_supported_version_code").notNull().default(1),
+  minSupportedVersion: varchar("min_supported_version", { length: 32 })
+    .notNull()
+    .default("1.0.0"),
+  minSupportedVersionCode: integer("min_supported_version_code")
+    .notNull()
+    .default(1),
   forceUpdate: boolean("force_update").notNull().default(false),
   updateAvailable: boolean("update_available").notNull().default(false),
   updateMessage: text("update_message")
     .notNull()
-    .default("A new version of DukaanX is available with stability improvements."),
+    .default(
+      "A new version of DukaanX is available with stability improvements.",
+    ),
   maintenanceMode: boolean("maintenance_mode").notNull().default(false),
   maintenanceNotice: text("maintenance_notice").notNull().default(""),
   playStoreUrl: text("play_store_url").notNull().default(""),
-  supportEmail: varchar("support_email", { length: 255 }).notNull().default("support@dukaanx.in"),
-  supportPhone: varchar("support_phone", { length: 32 }).notNull().default("+91 80000 00000"),
-  supportWhatsapp: varchar("support_whatsapp", { length: 32 }).notNull().default(""),
+  supportEmail: varchar("support_email", { length: 255 })
+    .notNull()
+    .default("support@dukaanx.in"),
+  supportPhone: varchar("support_phone", { length: 32 })
+    .notNull()
+    .default("+91 80000 00000"),
+  supportWhatsapp: varchar("support_whatsapp", { length: 32 })
+    .notNull()
+    .default(""),
   privacyPolicy: text("privacy_policy")
     .notNull()
     .default(
-      "DukaanX stores retail products, barcodes, bills, customers, and inventory exclusively on your Android device. Central servers store only owner account, shop registration, subscription, payment, device token, and support records."
+      "DukaanX stores retail products, barcodes, bills, customers, and inventory exclusively on your Android device. Central servers store only owner account, shop registration, subscription, payment, device token, and support records.",
     ),
   termsAndConditions: text("terms_and_conditions")
     .notNull()
     .default(
-      "DukaanX subscriptions grant access to premium platform services. Expired subscriptions never delete your locally stored retail data."
+      "DukaanX subscriptions grant access to premium platform services. Expired subscriptions never delete your locally stored retail data.",
     ),
   notificationDefaults: jsonb("notification_defaults")
     .$type<{
@@ -765,8 +940,12 @@ export const appConfigurations = pgTable("app_configurations", {
       enableSupportAlerts: true,
     }),
   updatedByAdminId: uuid("updated_by_admin_id").references(() => adminUsers.id),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
 // ==========================================
@@ -777,41 +956,79 @@ export const promotionalBanners = pgTable(
   "promotional_banners",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    bannerType: varchar("banner_type", { length: 24 }).notNull().default("image_only"),
-    title: varchar("title", { length: 160 }).notNull().default("Promotional Banner"),
+    bannerType: varchar("banner_type", { length: 24 })
+      .notNull()
+      .default("image_only"),
+    title: varchar("title", { length: 160 })
+      .notNull()
+      .default("Promotional Banner"),
     subtitle: text("subtitle").notNull().default(""),
     badgeText: varchar("badge_text", { length: 48 }).notNull().default(""),
     imageUrl: text("image_url").notNull().default(""),
     ctaText: varchar("cta_text", { length: 48 }).notNull().default("Explore"),
-    actionType: varchar("action_type", { length: 32 }).notNull().default("screen"),
-    targetScreen: varchar("target_screen", { length: 64 }).notNull().default("subscription"),
+    actionType: varchar("action_type", { length: 32 })
+      .notNull()
+      .default("screen"),
+    targetScreen: varchar("target_screen", { length: 64 })
+      .notNull()
+      .default("subscription"),
     actionUrl: text("action_url"),
     couponCode: varchar("coupon_code", { length: 48 }),
-    placement: varchar("placement", { length: 40 }).notNull().default("home_dashboard"),
-    targetAudience: varchar("target_audience", { length: 48 }).notNull().default("all_owners"),
-    themePreset: varchar("theme_preset", { length: 32 }).notNull().default("obsidian"),
-    backgroundColor: varchar("background_color", { length: 24 }).notNull().default("#151515"),
-    accentColor: varchar("accent_color", { length: 24 }).notNull().default("#A3F45B"),
-    titleColor: varchar("title_color", { length: 24 }).notNull().default("#FFFFFF"),
-    subtitleColor: varchar("subtitle_color", { length: 24 }).notNull().default("#A5A5A5"),
-    ctaBgColor: varchar("cta_bg_color", { length: 24 }).notNull().default("#A3F45B"),
-    ctaTextColor: varchar("cta_text_color", { length: 24 }).notNull().default("#050900"),
+    placement: varchar("placement", { length: 40 })
+      .notNull()
+      .default("home_dashboard"),
+    targetAudience: varchar("target_audience", { length: 48 })
+      .notNull()
+      .default("all_owners"),
+    themePreset: varchar("theme_preset", { length: 32 })
+      .notNull()
+      .default("obsidian"),
+    backgroundColor: varchar("background_color", { length: 24 })
+      .notNull()
+      .default("#151515"),
+    accentColor: varchar("accent_color", { length: 24 })
+      .notNull()
+      .default("#A3F45B"),
+    titleColor: varchar("title_color", { length: 24 })
+      .notNull()
+      .default("#FFFFFF"),
+    subtitleColor: varchar("subtitle_color", { length: 24 })
+      .notNull()
+      .default("#A5A5A5"),
+    ctaBgColor: varchar("cta_bg_color", { length: 24 })
+      .notNull()
+      .default("#A3F45B"),
+    ctaTextColor: varchar("cta_text_color", { length: 24 })
+      .notNull()
+      .default("#050900"),
     textAlign: varchar("text_align", { length: 16 }).notNull().default("left"),
     sortOrder: integer("sort_order").notNull().default(1),
-    startDate: timestamp("start_date", { withTimezone: true }).defaultNow().notNull(),
+    startDate: timestamp("start_date", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     expiryDate: timestamp("expiry_date", { withTimezone: true }),
     isActive: boolean("is_active").notNull().default(true),
     impressionCount: integer("impression_count").notNull().default(0),
     clickCount: integer("click_count").notNull().default(0),
-    createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
+    createdByAdminId: uuid("created_by_admin_id").references(
+      () => adminUsers.id,
+    ),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    index("banners_active_placement_idx").on(table.isActive, table.placement, table.sortOrder),
+    index("banners_active_placement_idx").on(
+      table.isActive,
+      table.placement,
+      table.sortOrder,
+    ),
     index("banners_dates_idx").on(table.startDate, table.expiryDate),
-  ]
+  ],
 );
 
 // ==========================================
@@ -823,12 +1040,15 @@ export const adminRolesRelations = relations(adminRoles, ({ many }) => ({
   users: many(adminUsers),
 }));
 
-export const adminPermissionsRelations = relations(adminPermissions, ({ one }) => ({
-  role: one(adminRoles, {
-    fields: [adminPermissions.roleId],
-    references: [adminRoles.id],
+export const adminPermissionsRelations = relations(
+  adminPermissions,
+  ({ one }) => ({
+    role: one(adminRoles, {
+      fields: [adminPermissions.roleId],
+      references: [adminRoles.id],
+    }),
   }),
-}));
+);
 
 export const adminUsersRelations = relations(adminUsers, ({ one }) => ({
   role: one(adminRoles, {
@@ -880,28 +1100,34 @@ export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
   }),
 }));
 
-export const paymentTransactionsRelations = relations(paymentTransactions, ({ one }) => ({
-  owner: one(shopOwners, {
-    fields: [paymentTransactions.ownerId],
-    references: [shopOwners.id],
+export const paymentTransactionsRelations = relations(
+  paymentTransactions,
+  ({ one }) => ({
+    owner: one(shopOwners, {
+      fields: [paymentTransactions.ownerId],
+      references: [shopOwners.id],
+    }),
+    subscription: one(subscriptions, {
+      fields: [paymentTransactions.subscriptionId],
+      references: [subscriptions.id],
+    }),
+    plan: one(subscriptionPlans, {
+      fields: [paymentTransactions.planId],
+      references: [subscriptionPlans.id],
+    }),
   }),
-  subscription: one(subscriptions, {
-    fields: [paymentTransactions.subscriptionId],
-    references: [subscriptions.id],
-  }),
-  plan: one(subscriptionPlans, {
-    fields: [paymentTransactions.planId],
-    references: [subscriptionPlans.id],
-  }),
-}));
+);
 
-export const supportTicketsRelations = relations(supportTickets, ({ one, many }) => ({
-  owner: one(shopOwners, {
-    fields: [supportTickets.ownerId],
-    references: [shopOwners.id],
+export const supportTicketsRelations = relations(
+  supportTickets,
+  ({ one, many }) => ({
+    owner: one(shopOwners, {
+      fields: [supportTickets.ownerId],
+      references: [shopOwners.id],
+    }),
+    replies: many(supportReplies),
   }),
-  replies: many(supportReplies),
-}));
+);
 
 export const supportRepliesRelations = relations(supportReplies, ({ one }) => ({
   ticket: one(supportTickets, {

@@ -1,9 +1,5 @@
-import { getEmailConfigStatus } from "./email";
+import { getTwilioConfigStatus } from "./twilio";
 
 export function getOtpConfigStatus() {
-  const emailStatus = getEmailConfigStatus();
-  return {
-    provider: "email-smtp",
-    configured: emailStatus.configured,
-  };
+  return getTwilioConfigStatus();
 }

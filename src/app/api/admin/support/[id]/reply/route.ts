@@ -1,11 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/server/db";
-import { supportTickets, supportReplies, notificationCampaigns, shopOwners } from "@/server/db/schema";
+import { supportTickets, supportReplies, notificationCampaigns } from "@/server/db/schema";
 import { apiOk, ApiError, handleApiError, requireAdmin } from "@/server/auth/guards";
 import { adminSupportReplySchema } from "@/server/validators/schemas";
 import { recordAdminAuditLog } from "@/server/services/audit";
 import { dispatchNotificationCampaign } from "@/server/services/notification.service";
-import { sendSupportEmailNotification } from "@/server/services/owner-email.service";
 
 export async function POST(
   request: Request,
@@ -68,24 +67,6 @@ export async function POST(
         .returning();
 
       await dispatchNotificationCampaign(campaign.id);
-
-      const [owner] = await db
-        .select({ email: shopOwners.email, fullName: shopOwners.fullName })
-        .from(shopOwners)
-        .where(eq(shopOwners.id, ticket.ownerId))
-        .limit(1);
-
-      if (owner?.email) {
-        void sendSupportEmailNotification({
-          to: owner.email,
-          ownerName: owner.fullName || "Shop Owner",
-          ownerId: ticket.ownerId,
-          ticketNumber: ticket.ticketNumber,
-          subject: ticket.subject,
-          message: input.message.trim(),
-          isReply: true,
-        });
-      }
     }
 
     await recordAdminAuditLog({

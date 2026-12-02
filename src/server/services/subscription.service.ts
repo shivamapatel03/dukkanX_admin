@@ -7,7 +7,6 @@ import {
   paymentWebhookEvents,
   coupons,
   couponRedemptions,
-  shopOwners,
 } from "@/server/db/schema";
 import {
   createRazorpayOrder,
@@ -17,7 +16,6 @@ import {
 } from "@/server/integrations/razorpay";
 import { ApiError } from "@/server/auth/guards";
 import { recordOwnerActivityEvent } from "./audit";
-import { sendPaymentReceiptEmail } from "./owner-email.service";
 
 export type EffectiveSubStatus =
   | "free_trial"
@@ -572,25 +570,6 @@ export async function activatePaidSubscriptionFromTransaction(params: {
       expiryDate: newExpiry.toISOString(),
     },
   });
-
-  const [owner] = await db
-    .select({ fullName: shopOwners.fullName, email: shopOwners.email })
-    .from(shopOwners)
-    .where(eq(shopOwners.id, txn.ownerId))
-    .limit(1);
-
-  if (owner?.email) {
-    void sendPaymentReceiptEmail({
-      to: owner.email,
-      ownerName: owner.fullName || "Shop Owner",
-      ownerId: txn.ownerId,
-      planName: plan.name,
-      amountInPaise: txn.amountInPaise,
-      transactionRef: txn.transactionRef,
-      paymentId: params.razorpayPaymentId,
-      expiryDate: newExpiry,
-    });
-  }
 
   const authSub = await getAuthoritativeOwnerSubscription(txn.ownerId);
   return { transaction: updatedTxn, subscription: authSub, alreadyVerified: false };

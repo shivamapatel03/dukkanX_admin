@@ -28,6 +28,7 @@ import {
   androidCreateOrderSchema,
   androidGoogleAuthSchema,
   androidSendOtpSchema,
+  androidSyncPushSchema,
   androidValidateCouponSchema,
   androidVerifyOtpSchema,
 } from "@/server/validators/schemas";
@@ -160,18 +161,55 @@ describe("DukaanX Security & RBAC", () => {
     expect(otp).toMatch(/^\d{6}$/);
   });
 
-  it("keeps retail POS data strictly offline (no retail tables in Neon schema)", () => {
-    const schemaKeys = Object.keys(schema).map((k) => k.toLowerCase());
-    for (const forbidden of [
-      "products",
-      "invoices",
-      "bills",
-      "customers",
-      "inventory",
-      "stock",
-    ]) {
-      expect(schemaKeys.some((k) => k.includes(forbidden))).toBe(false);
-    }
+  it("defines full cloud-sync retail POS tables cleanly on Neon schema", () => {
+    expect(schema.shopProducts).toBeDefined();
+    expect(schema.shopCustomers).toBeDefined();
+    expect(schema.shopBills).toBeDefined();
+    expect(schema.shopUdhaarEntries).toBeDefined();
+    expect(schema.shopCloudSnapshots).toBeDefined();
+    expect(schema.shops.upiId).toBeDefined();
+    expect(schema.shops.shopTimings).toBeDefined();
+    expect(schema.shops.shopTagline).toBeDefined();
+
+    const syncCheck = androidSyncPushSchema.safeParse({
+      deviceIdentifier: "pixel-test-01",
+      shop: { upiId: "didjd@okaxis", shopTimings: "8:00 AM - 10:00 PM" },
+      products: [
+        {
+          clientProductId: "prod-1",
+          name: "Amul Milk 500ml",
+          sellingPriceInPaise: 2800,
+          stockQuantity: 24,
+        },
+      ],
+      customers: [
+        {
+          clientCustomerId: "cust-1",
+          fullName: "Ramesh Kumar",
+          udhaarBalanceInPaise: 45000,
+        },
+      ],
+      bills: [
+        {
+          clientBillId: "bill-1",
+          billNumber: "INV-001",
+          totalInPaise: 5600,
+          items: [
+            { name: "Amul Milk 500ml", quantity: 2, unitPriceInPaise: 2800, totalInPaise: 5600 },
+          ],
+        },
+      ],
+      udhaarEntries: [
+        {
+          clientEntryId: "ud-1",
+          clientCustomerId: "cust-1",
+          entryType: "credit_given",
+          amountInPaise: 45000,
+        },
+      ],
+      appSettings: { printerWidth: "58mm", autoBackup: true },
+    });
+    expect(syncCheck.success).toBe(true);
   });
 
   it("documents all required Android /api/v1/* and Admin endpoints in OpenAPI spec", () => {
@@ -186,6 +224,8 @@ describe("DukaanX Security & RBAC", () => {
       "/api/v1/owner/account-status",
       "/api/v1/shops",
       "/api/v1/shops/current",
+      "/api/v1/sync/push",
+      "/api/v1/sync/pull",
       "/api/v1/subscription/plans",
       "/api/v1/subscription/current",
       "/api/v1/subscription/validate-coupon",

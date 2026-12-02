@@ -5,7 +5,7 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
       title: "DukaanX Super Admin & Central Backend API",
       version: "1.0.0",
       description:
-        "Central platform REST API for DukaanX Super Admin Dashboard (/api/admin/*) and Offline-First Android App (/api/v1/*). Retail products, barcodes, bills, invoices, customers, and stock stay strictly in local Android Room Database and are never stored on this server.",
+        "Central platform REST API for DukaanX Super Admin Dashboard (/api/admin/*) and Offline-First + Cloud-Synced Android App (/api/v1/*), including shop products, customers, GST bills, udhaar ledger, and app preferences.",
     },
     servers: [{ url: baseUrl, description: "Primary DukaanX Backend" }],
     components: {
@@ -174,8 +174,24 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
         patch: {
           tags: ["Android Owner & Shop"],
           security: [{ OwnerBearerAuth: [] }],
-          summary: "Update editable shop registration fields",
+          summary: "Update editable shop registration & QR card fields",
           responses: { "200": { description: "Updated shop" } },
+        },
+      },
+      "/api/v1/sync/push": {
+        post: {
+          tags: ["Android Owner & Shop"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Idempotently push local products, customers, bills, udhaar entries, and app settings to Neon DB",
+          responses: { "200": { description: "Sync batch applied" } },
+        },
+      },
+      "/api/v1/sync/pull": {
+        get: {
+          tags: ["Android Owner & Shop"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Restore or incrementally pull synced products, customers, bills, udhaar ledger, and app settings",
+          responses: { "200": { description: "Cloud shop snapshot & records" } },
         },
       },
       // Android Subscription

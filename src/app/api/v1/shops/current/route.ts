@@ -55,6 +55,11 @@ export async function PATCH(request: Request) {
         ...(input.pinCode !== undefined ? { pinCode: input.pinCode } : {}),
         ...(input.gstin !== undefined ? { gstin: input.gstin } : {}),
         ...(input.contactNumber !== undefined ? { contactNumber: input.contactNumber } : {}),
+        ...(input.upiId !== undefined ? { upiId: input.upiId?.trim() || null } : {}),
+        ...(input.shopTimings !== undefined
+          ? { shopTimings: input.shopTimings.trim() || shop.shopTimings }
+          : {}),
+        ...(input.shopTagline !== undefined ? { shopTagline: input.shopTagline.trim() } : {}),
         updatedAt: now,
       })
       .where(eq(shops.id, shop.id))

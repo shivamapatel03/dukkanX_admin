@@ -31,6 +31,11 @@ export async function POST(request: Request) {
           pinCode: input.pinCode,
           gstin: input.gstin ?? null,
           contactNumber: input.contactNumber ?? null,
+          ...(input.upiId !== undefined ? { upiId: input.upiId?.trim() || null } : {}),
+          ...(input.shopTimings !== undefined
+            ? { shopTimings: input.shopTimings.trim() || existingPrimary.shopTimings }
+            : {}),
+          ...(input.shopTagline !== undefined ? { shopTagline: input.shopTagline.trim() } : {}),
           updatedAt: now,
         })
         .where(eq(shops.id, existingPrimary.id))
@@ -51,6 +56,9 @@ export async function POST(request: Request) {
         pinCode: input.pinCode,
         gstin: input.gstin ?? null,
         contactNumber: input.contactNumber ?? null,
+        upiId: input.upiId?.trim() || null,
+        shopTimings: input.shopTimings?.trim() || "9:00 AM - 9:00 PM",
+        shopTagline: input.shopTagline?.trim() || "",
         isPrimary: true,
       })
       .returning();

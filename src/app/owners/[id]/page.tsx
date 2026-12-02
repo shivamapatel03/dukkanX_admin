@@ -6,10 +6,10 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Bell,
+  Cloud,
   Download,
   Edit3,
   Plus,
-  Shield,
   ShieldAlert,
   CalendarPlus,
 } from "lucide-react";
@@ -53,7 +53,68 @@ interface OwnerDetailPayload {
     pinCode: string;
     gstin: string | null;
     contactNumber: string | null;
+    upiId: string | null;
+    shopTimings: string;
+    shopTagline: string;
   } | null;
+  syncedRetail?: {
+    lastSyncedAt: string | null;
+    appSettings: Record<string, unknown>;
+    counts: {
+      products: number;
+      customers: number;
+      bills: number;
+      udhaarEntries: number;
+    };
+    kpis: {
+      totalBilledInPaise: number;
+      totalUdhaarPendingInPaise: number;
+      lowStockCount: number;
+    };
+    products: {
+      id: string;
+      clientProductId: string;
+      name: string;
+      sku: string;
+      barcode: string;
+      category: string;
+      unit: string;
+      sellingPriceInPaise: number;
+      gstPercent: number;
+      stockQuantity: number;
+      lowStockThreshold: number;
+      isActive: boolean;
+    }[];
+    customers: {
+      id: string;
+      clientCustomerId: string;
+      fullName: string;
+      phoneNumber: string;
+      udhaarBalanceInPaise: number;
+      creditLimitInPaise: number;
+    }[];
+    bills: {
+      id: string;
+      billNumber: string;
+      customerName: string;
+      totalInPaise: number;
+      paidAmountInPaise: number;
+      udhaarAmountInPaise: number;
+      paymentMode: string;
+      status: string;
+      items: { name: string; quantity: number }[];
+      billedAt: string;
+    }[];
+    udhaarEntries: {
+      id: string;
+      clientCustomerId: string;
+      entryType: string;
+      amountInPaise: number;
+      paymentMode: string;
+      note: string;
+      recordedAt: string;
+    }[];
+  };
   accountSummary: {
     registeredDeviceCount: number;
     latestAppVersion: string | null;
@@ -131,6 +192,10 @@ export default function OwnerDetailsPage() {
   const [editState, setEditState] = useState("");
   const [editPin, setEditPin] = useState("");
   const [editGstin, setEditGstin] = useState("");
+  const [editUpiId, setEditUpiId] = useState("");
+  const [editTimings, setEditTimings] = useState("9:00 AM - 9:00 PM");
+  const [editTagline, setEditTagline] = useState("");
+  const [retailTab, setRetailTab] = useState<"products" | "bills" | "customers" | "settings">("products");
 
   const [subModal, setSubModal] = useState<"trial" | "assign" | "extend" | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState("");
@@ -164,6 +229,9 @@ export default function OwnerDetailsPage() {
       setEditState(ownerData.shop?.state || "");
       setEditPin(ownerData.shop?.pinCode || "");
       setEditGstin(ownerData.shop?.gstin || "");
+      setEditUpiId(ownerData.shop?.upiId || "");
+      setEditTimings(ownerData.shop?.shopTimings || "9:00 AM - 9:00 PM");
+      setEditTagline(ownerData.shop?.shopTagline || "");
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Failed to load owner profile");
     } finally {
@@ -191,6 +259,9 @@ export default function OwnerDetailsPage() {
             state: editState,
             pinCode: editPin,
             gstin: editGstin || null,
+            upiId: editUpiId || null,
+            shopTimings: editTimings || "9:00 AM - 9:00 PM",
+            shopTagline: editTagline || "",
           },
         }),
       });
@@ -294,7 +365,7 @@ export default function OwnerDetailsPage() {
         <>
           <PageHeader
             title={`${detail.owner.fullName} (${detail.owner.ownerCode})`}
-            subtitle={`Email: ${detail.owner.email || "—"} · Registered ${formatDate(detail.owner.registeredAt)}`}
+            subtitle={`${detail.owner.fullMobile || detail.owner.email || "—"} · Registered ${formatDate(detail.owner.registeredAt)}`}
             actions={
               <>
                 <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
@@ -326,9 +397,12 @@ export default function OwnerDetailsPage() {
           />
 
           <div className="flex items-center gap-2 rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] px-3 py-2 text-[11px] text-[var(--dx-text-secondary)]">
-            <Shield className="h-3.5 w-3.5 text-[var(--dx-lime-text)] shrink-0" />
+            <Cloud className="h-3.5 w-3.5 text-[var(--dx-lime-text)] shrink-0" />
             <span>
-              Privacy Boundary: Local shop products, inventory, customer ledger, and GST bills are strictly stored offline in the owner&apos;s Android Room database and are inaccessible here.
+              Cloud Sync Active:{" "}
+              {detail.syncedRetail?.lastSyncedAt
+                ? `Last POS sync at ${formatDateTime(detail.syncedRetail.lastSyncedAt)} (${detail.syncedRetail.counts.products} products, ${detail.syncedRetail.counts.bills} bills, ${detail.syncedRetail.counts.customers} customers).`
+                : "Retail POS products, bills, customers, udhaar & shop QR profile will appear here once the Android app syncs."}
             </span>
           </div>
 
@@ -345,6 +419,10 @@ export default function OwnerDetailsPage() {
                 <div className="flex justify-between">
                   <dt className="text-[var(--dx-text-secondary)]">Full Name</dt>
                   <dd className="text-[var(--dx-text-primary)] font-medium">{detail.owner.fullName}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[var(--dx-text-secondary)]">Phone</dt>
+                  <dd className="font-mono text-[var(--dx-text-primary)]">{detail.owner.fullMobile || "—"}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-[var(--dx-text-secondary)]">Email</dt>
@@ -401,6 +479,20 @@ export default function OwnerDetailsPage() {
                     <dt className="text-[var(--dx-text-secondary)]">Shop Contact</dt>
                     <dd className="text-[var(--dx-text-primary)]">{detail.shop.contactNumber || "—"}</dd>
                   </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--dx-text-secondary)]">UPI Pay ID</dt>
+                    <dd className="font-mono text-[var(--dx-lime-text)]">{detail.shop.upiId || "Not set"}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--dx-text-secondary)]">Timings</dt>
+                    <dd className="text-[var(--dx-text-primary)]">{detail.shop.shopTimings || "—"}</dd>
+                  </div>
+                  {detail.shop.shopTagline && (
+                    <div className="flex justify-between gap-4">
+                      <dt className="text-[var(--dx-text-secondary)] shrink-0">Tagline</dt>
+                      <dd className="text-[var(--dx-text-primary)] text-right">{detail.shop.shopTagline}</dd>
+                    </div>
+                  )}
                 </dl>
               ) : (
                 <p className="text-xs text-[var(--dx-text-secondary)]">
@@ -597,6 +689,210 @@ export default function OwnerDetailsPage() {
               </div>
             </Card>
           </div>
+
+          {detail.syncedRetail && (
+            <Card className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--dx-border)] pb-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--dx-text-primary)]">
+                    Cloud-Synced Shop POS Data (Neon Database)
+                  </h2>
+                  <p className="text-[11px] text-[var(--dx-text-secondary)]">
+                    Products, bills, customers, udhaar ledger &amp; app settings synced from the Android app.
+                  </p>
+                </div>
+                <div className="text-[11px] font-mono text-[var(--dx-lime-text)]">
+                  {detail.syncedRetail.lastSyncedAt
+                    ? `Synced: ${formatDateTime(detail.syncedRetail.lastSyncedAt)}`
+                    : "Awaiting first sync"}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs">
+                <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5">
+                  <div className="text-[10px] text-[var(--dx-text-secondary)]">Products</div>
+                  <div className="mt-1 text-base font-bold text-[var(--dx-text-primary)]">
+                    {detail.syncedRetail.counts.products}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5">
+                  <div className="text-[10px] text-[var(--dx-text-secondary)]">Low Stock</div>
+                  <div className="mt-1 text-base font-bold text-[var(--dx-yellow-text)]">
+                    {detail.syncedRetail.kpis.lowStockCount}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5">
+                  <div className="text-[10px] text-[var(--dx-text-secondary)]">Customers</div>
+                  <div className="mt-1 text-base font-bold text-[var(--dx-text-primary)]">
+                    {detail.syncedRetail.counts.customers}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5">
+                  <div className="text-[10px] text-[var(--dx-text-secondary)]">Bills</div>
+                  <div className="mt-1 text-base font-bold text-[var(--dx-text-primary)]">
+                    {detail.syncedRetail.counts.bills}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5">
+                  <div className="text-[10px] text-[var(--dx-text-secondary)]">Billed Volume</div>
+                  <div className="mt-1 text-base font-bold text-[var(--dx-lime-text)]">
+                    {formatInrFromPaise(detail.syncedRetail.kpis.totalBilledInPaise)}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-2.5">
+                  <div className="text-[10px] text-[var(--dx-text-secondary)]">Udhaar Pending</div>
+                  <div className="mt-1 text-base font-bold text-[var(--dx-danger-text)]">
+                    {formatInrFromPaise(detail.syncedRetail.kpis.totalUdhaarPendingInPaise)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { key: "products", label: `Products (${detail.syncedRetail.products.length})` },
+                    { key: "bills", label: `Bills (${detail.syncedRetail.bills.length})` },
+                    { key: "customers", label: `Customers & Udhaar (${detail.syncedRetail.customers.length})` },
+                    { key: "settings", label: "App Settings & QR Snapshot" },
+                  ] as const
+                ).map((t) => (
+                  <Button
+                    key={t.key}
+                    size="sm"
+                    variant={retailTab === t.key ? "primary" : "outline"}
+                    onClick={() => setRetailTab(t.key)}
+                  >
+                    {t.label}
+                  </Button>
+                ))}
+              </div>
+
+              {retailTab === "products" && (
+                detail.syncedRetail.products.length === 0 ? (
+                  <p className="text-xs text-[var(--dx-text-secondary)]">No synced products yet.</p>
+                ) : (
+                  <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[var(--dx-border)] text-[10px] uppercase text-[var(--dx-text-secondary)]">
+                          <th className="py-2 px-2">Item</th>
+                          <th className="py-2 px-2">Category</th>
+                          <th className="py-2 px-2">SKU / Barcode</th>
+                          <th className="py-2 px-2">Sell Price</th>
+                          <th className="py-2 px-2">Stock</th>
+                          <th className="py-2 px-2">GST</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--dx-border)]">
+                        {detail.syncedRetail.products.map((p) => (
+                          <tr key={p.id}>
+                            <td className="py-2 px-2 font-medium text-[var(--dx-text-primary)]">{p.name}</td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">{p.category}</td>
+                            <td className="py-2 px-2 font-mono text-[11px] text-[var(--dx-text-secondary)]">
+                              {p.sku || p.barcode || "—"}
+                            </td>
+                            <td className="py-2 px-2 text-[var(--dx-lime-text)] font-medium">
+                              {formatInrFromPaise(p.sellingPriceInPaise)}
+                            </td>
+                            <td className="py-2 px-2">
+                              <span
+                                className={
+                                  p.stockQuantity <= p.lowStockThreshold
+                                    ? "text-[var(--dx-danger-text)] font-semibold"
+                                    : "text-[var(--dx-text-primary)]"
+                                }
+                              >
+                                {p.stockQuantity} {p.unit}
+                              </span>
+                            </td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">{p.gstPercent}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              )}
+
+              {retailTab === "bills" && (
+                detail.syncedRetail.bills.length === 0 ? (
+                  <p className="text-xs text-[var(--dx-text-secondary)]">No synced bills yet.</p>
+                ) : (
+                  <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[var(--dx-border)] text-[10px] uppercase text-[var(--dx-text-secondary)]">
+                          <th className="py-2 px-2">Bill #</th>
+                          <th className="py-2 px-2">Customer</th>
+                          <th className="py-2 px-2">Items</th>
+                          <th className="py-2 px-2">Total</th>
+                          <th className="py-2 px-2">Mode</th>
+                          <th className="py-2 px-2">Status</th>
+                          <th className="py-2 px-2">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--dx-border)]">
+                        {detail.syncedRetail.bills.map((b) => (
+                          <tr key={b.id}>
+                            <td className="py-2 px-2 font-mono text-[var(--dx-lime-text)]">{b.billNumber}</td>
+                            <td className="py-2 px-2 text-[var(--dx-text-primary)]">{b.customerName}</td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">{b.items?.length ?? 0}</td>
+                            <td className="py-2 px-2 font-semibold text-[var(--dx-text-primary)]">
+                              {formatInrFromPaise(b.totalInPaise)}
+                            </td>
+                            <td className="py-2 px-2 uppercase text-[10px] text-[var(--dx-text-secondary)]">
+                              {b.paymentMode}
+                            </td>
+                            <td className="py-2 px-2"><StatusBadge status={b.status} /></td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">{formatDateTime(b.billedAt)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              )}
+
+              {retailTab === "customers" && (
+                detail.syncedRetail.customers.length === 0 ? (
+                  <p className="text-xs text-[var(--dx-text-secondary)]">No synced customers yet.</p>
+                ) : (
+                  <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[var(--dx-border)] text-[10px] uppercase text-[var(--dx-text-secondary)]">
+                          <th className="py-2 px-2">Customer</th>
+                          <th className="py-2 px-2">Phone</th>
+                          <th className="py-2 px-2">Pending Udhaar</th>
+                          <th className="py-2 px-2">Credit Limit</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--dx-border)]">
+                        {detail.syncedRetail.customers.map((c) => (
+                          <tr key={c.id}>
+                            <td className="py-2 px-2 font-medium text-[var(--dx-text-primary)]">{c.fullName}</td>
+                            <td className="py-2 px-2 font-mono text-[var(--dx-text-secondary)]">{c.phoneNumber || "—"}</td>
+                            <td className="py-2 px-2 font-semibold text-[var(--dx-danger-text)]">
+                              {formatInrFromPaise(c.udhaarBalanceInPaise)}
+                            </td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">
+                              {c.creditLimitInPaise > 0 ? formatInrFromPaise(c.creditLimitInPaise) : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              )}
+
+              {retailTab === "settings" && (
+                <pre className="rounded-lg border border-[var(--dx-border)] bg-[var(--dx-card-secondary)] p-3 text-[11px] font-mono text-[var(--dx-text-secondary)] overflow-x-auto max-h-64">
+                  {JSON.stringify(detail.syncedRetail.appSettings ?? {}, null, 2)}
+                </pre>
+              )}
+            </Card>
+          )}
         </>
       ) : null}
 
@@ -643,6 +939,18 @@ export default function OwnerDetailsPage() {
             <div>
               <label className="block text-xs text-[var(--dx-text-secondary)] mb-1">GSTIN</label>
               <Input value={editGstin} onChange={(e) => setEditGstin(e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--dx-text-secondary)] mb-1">UPI ID (Shop QR)</label>
+              <Input value={editUpiId} onChange={(e) => setEditUpiId(e.target.value)} placeholder="shop@okaxis" />
+            </div>
+            <div>
+              <label className="block text-xs text-[var(--dx-text-secondary)] mb-1">Shop Timings</label>
+              <Input value={editTimings} onChange={(e) => setEditTimings(e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs text-[var(--dx-text-secondary)] mb-1">Shop Tagline</label>
+              <Input value={editTagline} onChange={(e) => setEditTagline(e.target.value)} />
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">

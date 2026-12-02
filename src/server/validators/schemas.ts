@@ -51,6 +51,9 @@ export const adminUpdateOwnerSchema = z.object({
       pinCode: z.string().max(16).optional(),
       gstin: z.string().max(24).nullable().optional(),
       contactNumber: z.string().max(30).nullable().optional(),
+      upiId: z.string().max(120).nullable().optional(),
+      shopTimings: z.string().max(120).optional(),
+      shopTagline: z.string().max(240).optional(),
     })
     .optional(),
 });
@@ -286,6 +289,9 @@ export const androidShopSchema = z.object({
   pinCode: z.string().max(16).default(""),
   gstin: z.string().max(24).nullable().optional(),
   contactNumber: z.string().max(30).nullable().optional(),
+  upiId: z.string().max(120).nullable().optional(),
+  shopTimings: z.string().max(120).optional(),
+  shopTagline: z.string().max(240).optional(),
 });
 
 export const androidShopPatchSchema = androidShopSchema.partial();
@@ -483,4 +489,103 @@ export const adminUpdateBannerSchema = adminBannerBaseSchema.partial();
 
 export const androidBannerTrackSchema = z.object({
   event: z.enum(["impression", "click"]),
+});
+
+// ==========================================
+// Full Shop Retail POS Cloud Sync
+// ==========================================
+
+const syncTimestampSchema = z.union([z.string().max(64), z.number().int()]).nullable().optional();
+
+const syncProductSchema = z.object({
+  clientProductId: z.string().min(1).max(128),
+  name: z.string().min(1).max(200),
+  sku: z.string().max(80).default(""),
+  barcode: z.string().max(120).default(""),
+  category: z.string().max(100).default("General"),
+  unit: z.string().max(32).default("pcs"),
+  purchasePriceInPaise: z.number().int().min(0).default(0),
+  sellingPriceInPaise: z.number().int().min(0).default(0),
+  mrpInPaise: z.number().int().min(0).default(0),
+  gstPercent: z.number().min(0).max(100).default(0),
+  stockQuantity: z.number().default(0),
+  lowStockThreshold: z.number().min(0).default(5),
+  isActive: z.boolean().default(true),
+  clientUpdatedAt: syncTimestampSchema,
+  deleted: z.boolean().optional(),
+  deletedAt: syncTimestampSchema,
+});
+
+const syncCustomerSchema = z.object({
+  clientCustomerId: z.string().min(1).max(128),
+  fullName: z.string().min(1).max(160),
+  phoneNumber: z.string().max(30).default(""),
+  address: z.string().max(500).default(""),
+  udhaarBalanceInPaise: z.number().int().default(0),
+  creditLimitInPaise: z.number().int().min(0).default(0),
+  notes: z.string().max(1000).default(""),
+  clientUpdatedAt: syncTimestampSchema,
+  deleted: z.boolean().optional(),
+  deletedAt: syncTimestampSchema,
+});
+
+const syncBillItemSchema = z.object({
+  clientProductId: z.string().max(128).optional(),
+  name: z.string().min(1).max(200),
+  quantity: z.number(),
+  unit: z.string().max(32).optional(),
+  unitPriceInPaise: z.number().int().min(0),
+  gstPercent: z.number().min(0).max(100).optional(),
+  totalInPaise: z.number().int(),
+});
+
+const syncBillSchema = z.object({
+  clientBillId: z.string().min(1).max(128),
+  billNumber: z.string().min(1).max(64),
+  clientCustomerId: z.string().max(128).nullable().optional(),
+  customerName: z.string().max(160).default("Walk-in Customer"),
+  customerPhone: z.string().max(30).default(""),
+  subtotalInPaise: z.number().int().default(0),
+  discountInPaise: z.number().int().min(0).default(0),
+  gstInPaise: z.number().int().min(0).default(0),
+  totalInPaise: z.number().int().default(0),
+  paidAmountInPaise: z.number().int().min(0).default(0),
+  udhaarAmountInPaise: z.number().int().min(0).default(0),
+  paymentMode: z.enum(["cash", "upi", "card", "udhaar", "split"]).default("cash"),
+  status: z.enum(["paid", "partial", "udhaar", "cancelled"]).default("paid"),
+  items: z.array(syncBillItemSchema).max(500).default([]),
+  billedAt: syncTimestampSchema,
+  clientUpdatedAt: syncTimestampSchema,
+  deleted: z.boolean().optional(),
+  deletedAt: syncTimestampSchema,
+});
+
+const syncUdhaarEntrySchema = z.object({
+  clientEntryId: z.string().min(1).max(128),
+  clientCustomerId: z.string().min(1).max(128),
+  clientBillId: z.string().max(128).nullable().optional(),
+  entryType: z.enum(["credit_given", "payment_received", "adjustment"]),
+  amountInPaise: z.number().int().min(0).default(0),
+  paymentMode: z.enum(["cash", "upi", "card", "bank", "other"]).default("cash"),
+  note: z.string().max(500).default(""),
+  recordedAt: syncTimestampSchema,
+  clientUpdatedAt: syncTimestampSchema,
+  deleted: z.boolean().optional(),
+  deletedAt: syncTimestampSchema,
+});
+
+export const androidSyncPushSchema = z.object({
+  deviceIdentifier: z.string().max(160).optional(),
+  appVersion: z.string().max(40).optional(),
+  owner: z
+    .object({
+      fullName: z.string().min(1).max(160).optional(),
+    })
+    .optional(),
+  shop: androidShopPatchSchema.optional(),
+  products: z.array(syncProductSchema).max(1000).default([]),
+  customers: z.array(syncCustomerSchema).max(1000).default([]),
+  bills: z.array(syncBillSchema).max(1000).default([]),
+  udhaarEntries: z.array(syncUdhaarEntrySchema).max(1000).default([]),
+  appSettings: z.record(z.string(), z.unknown()).optional(),
 });

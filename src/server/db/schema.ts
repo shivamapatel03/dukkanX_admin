@@ -6,6 +6,7 @@ import {
   text,
   boolean,
   integer,
+  doublePrecision,
   timestamp,
   jsonb,
   index,
@@ -341,6 +342,9 @@ export const shops = pgTable(
     pinCode: varchar("pin_code", { length: 16 }).notNull().default(""),
     gstin: varchar("gstin", { length: 24 }),
     contactNumber: varchar("contact_number", { length: 30 }),
+    upiId: varchar("upi_id", { length: 120 }),
+    shopTimings: varchar("shop_timings", { length: 120 }).notNull().default("9:00 AM - 9:00 PM"),
+    shopTagline: varchar("shop_tagline", { length: 240 }).notNull().default(""),
     isPrimary: boolean("is_primary").notNull().default(true),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -1030,6 +1034,156 @@ export const promotionalBanners = pgTable(
     index("banners_dates_idx").on(table.startDate, table.expiryDate),
   ],
 );
+
+// ==========================================
+// 17-21. Synced Retail POS & Cloud Snapshot Tables
+// ==========================================
+
+export const shopProducts = pgTable(
+  "shop_products",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => shopOwners.id, { onDelete: "cascade" }),
+    clientProductId: varchar("client_product_id", { length: 128 }).notNull(),
+    name: varchar("name", { length: 200 }).notNull(),
+    sku: varchar("sku", { length: 80 }).notNull().default(""),
+    barcode: varchar("barcode", { length: 120 }).notNull().default(""),
+    category: varchar("category", { length: 100 }).notNull().default("General"),
+    unit: varchar("unit", { length: 32 }).notNull().default("pcs"),
+    purchasePriceInPaise: integer("purchase_price_in_paise").notNull().default(0),
+    sellingPriceInPaise: integer("selling_price_in_paise").notNull().default(0),
+    mrpInPaise: integer("mrp_in_paise").notNull().default(0),
+    gstPercent: doublePrecision("gst_percent").notNull().default(0),
+    stockQuantity: doublePrecision("stock_quantity").notNull().default(0),
+    lowStockThreshold: doublePrecision("low_stock_threshold").notNull().default(5),
+    isActive: boolean("is_active").notNull().default(true),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("shop_products_owner_client_idx").on(table.ownerId, table.clientProductId),
+    index("shop_products_owner_updated_idx").on(table.ownerId, table.updatedAt),
+  ]
+);
+
+export const shopCustomers = pgTable(
+  "shop_customers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => shopOwners.id, { onDelete: "cascade" }),
+    clientCustomerId: varchar("client_customer_id", { length: 128 }).notNull(),
+    fullName: varchar("full_name", { length: 160 }).notNull(),
+    phoneNumber: varchar("phone_number", { length: 30 }).notNull().default(""),
+    address: text("address").notNull().default(""),
+    udhaarBalanceInPaise: integer("udhaar_balance_in_paise").notNull().default(0),
+    creditLimitInPaise: integer("credit_limit_in_paise").notNull().default(0),
+    notes: text("notes").notNull().default(""),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("shop_customers_owner_client_idx").on(table.ownerId, table.clientCustomerId),
+    index("shop_customers_owner_updated_idx").on(table.ownerId, table.updatedAt),
+  ]
+);
+
+export const shopBills = pgTable(
+  "shop_bills",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => shopOwners.id, { onDelete: "cascade" }),
+    clientBillId: varchar("client_bill_id", { length: 128 }).notNull(),
+    billNumber: varchar("bill_number", { length: 64 }).notNull(),
+    clientCustomerId: varchar("client_customer_id", { length: 128 }),
+    customerName: varchar("customer_name", { length: 160 }).notNull().default("Walk-in Customer"),
+    customerPhone: varchar("customer_phone", { length: 30 }).notNull().default(""),
+    subtotalInPaise: integer("subtotal_in_paise").notNull().default(0),
+    discountInPaise: integer("discount_in_paise").notNull().default(0),
+    gstInPaise: integer("gst_in_paise").notNull().default(0),
+    totalInPaise: integer("total_in_paise").notNull().default(0),
+    paidAmountInPaise: integer("paid_amount_in_paise").notNull().default(0),
+    udhaarAmountInPaise: integer("udhaar_amount_in_paise").notNull().default(0),
+    paymentMode: varchar("payment_mode", { length: 32 }).notNull().default("cash"),
+    status: varchar("status", { length: 32 }).notNull().default("paid"),
+    items: jsonb("items")
+      .$type<
+        {
+          clientProductId?: string;
+          name: string;
+          quantity: number;
+          unit?: string;
+          unitPriceInPaise: number;
+          gstPercent?: number;
+          totalInPaise: number;
+        }[]
+      >()
+      .notNull()
+      .default([]),
+    billedAt: timestamp("billed_at", { withTimezone: true }).defaultNow().notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("shop_bills_owner_client_idx").on(table.ownerId, table.clientBillId),
+    index("shop_bills_owner_billed_idx").on(table.ownerId, table.billedAt),
+  ]
+);
+
+export const shopUdhaarEntries = pgTable(
+  "shop_udhaar_entries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => shopOwners.id, { onDelete: "cascade" }),
+    clientEntryId: varchar("client_entry_id", { length: 128 }).notNull(),
+    clientCustomerId: varchar("client_customer_id", { length: 128 }).notNull(),
+    clientBillId: varchar("client_bill_id", { length: 128 }),
+    entryType: varchar("entry_type", { length: 24 }).notNull(),
+    amountInPaise: integer("amount_in_paise").notNull().default(0),
+    paymentMode: varchar("payment_mode", { length: 32 }).notNull().default("cash"),
+    note: text("note").notNull().default(""),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("shop_udhaar_owner_client_idx").on(table.ownerId, table.clientEntryId),
+    index("shop_udhaar_owner_recorded_idx").on(table.ownerId, table.recordedAt),
+  ]
+);
+
+export const shopCloudSnapshots = pgTable("shop_cloud_snapshots", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => shopOwners.id, { onDelete: "cascade" })
+    .unique(),
+  appSettings: jsonb("app_settings").$type<Record<string, unknown>>().notNull().default({}),
+  deviceIdentifier: varchar("device_identifier", { length: 160 }),
+  appVersion: varchar("app_version", { length: 40 }),
+  syncedProductCount: integer("synced_product_count").notNull().default(0),
+  syncedCustomerCount: integer("synced_customer_count").notNull().default(0),
+  syncedBillCount: integer("synced_bill_count").notNull().default(0),
+  syncedUdhaarCount: integer("synced_udhaar_count").notNull().default(0),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }).defaultNow().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // ==========================================
 // Drizzle Relations

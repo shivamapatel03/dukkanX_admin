@@ -11,6 +11,7 @@ import {
 } from "@/server/db/schema";
 import { ApiError, handleApiError, requireAdmin } from "@/server/auth/guards";
 import { recordAdminAuditLog } from "@/server/services/audit";
+import { pullOwnerShopData } from "@/server/services/sync.service";
 
 export async function GET(
   request: Request,
@@ -26,11 +27,14 @@ export async function GET(
       throw new ApiError(404, "OWNER_NOT_FOUND", "Owner not found");
     }
 
-    const ownerShops = await db.select().from(shops).where(and(eq(shops.ownerId, id), isNull(shops.deletedAt)));
-    const devices = await db.select().from(ownerDevices).where(and(eq(ownerDevices.ownerId, id), isNull(ownerDevices.deletedAt)));
-    const subs = await db.select().from(subscriptions).where(eq(subscriptions.ownerId, id));
-    const payments = await db.select().from(paymentTransactions).where(eq(paymentTransactions.ownerId, id));
-    const tickets = await db.select().from(supportTickets).where(eq(supportTickets.ownerId, id));
+    const [ownerShops, devices, subs, payments, tickets, syncedRetail] = await Promise.all([
+      db.select().from(shops).where(and(eq(shops.ownerId, id), isNull(shops.deletedAt))),
+      db.select().from(ownerDevices).where(and(eq(ownerDevices.ownerId, id), isNull(ownerDevices.deletedAt))),
+      db.select().from(subscriptions).where(eq(subscriptions.ownerId, id)),
+      db.select().from(paymentTransactions).where(eq(paymentTransactions.ownerId, id)),
+      db.select().from(supportTickets).where(eq(supportTickets.ownerId, id)),
+      pullOwnerShopData({ ownerId: id }),
+    ]);
 
     await recordAdminAuditLog({
       adminUserId: admin.id,
@@ -39,7 +43,7 @@ export async function GET(
       targetType: "shop_owner",
       targetId: id,
       targetOwnerId: id,
-      summary: `Exported platform records for owner ${owner.ownerCode}`,
+      summary: `Exported platform and synced retail POS records for owner ${owner.ownerCode}`,
       request,
     });
 
@@ -47,13 +51,22 @@ export async function GET(
       JSON.stringify(
         {
           exportedAt: new Date().toISOString(),
-          privacyScope: "Central platform records only. Local retail POS data stays on owner device.",
+          scope: "Complete platform + cloud-synced retail POS records.",
           owner,
           shops: ownerShops,
           devices,
           subscriptions: subs,
           payments,
           supportTickets: tickets,
+          retailData: {
+            lastSyncedAt: syncedRetail.lastSyncedAt,
+            appSettings: syncedRetail.appSettings,
+            products: syncedRetail.products,
+            customers: syncedRetail.customers,
+            bills: syncedRetail.bills,
+            udhaarEntries: syncedRetail.udhaarEntries,
+            totals: syncedRetail.totals,
+          },
         },
         null,
         2

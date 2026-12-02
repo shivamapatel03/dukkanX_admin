@@ -17,6 +17,7 @@ import { apiOk, ApiError, handleApiError, requireAdmin } from "@/server/auth/gua
 import { adminUpdateOwnerSchema } from "@/server/validators/schemas";
 import { recordAdminAuditLog } from "@/server/services/audit";
 import { computeEffectiveStatus } from "@/server/services/subscription.service";
+import { getOwnerSyncedRetailSummary } from "@/server/services/sync.service";
 
 export async function GET(
   request: Request,
@@ -94,6 +95,8 @@ export async function GET(
       .where(eq(ownerInternalNotes.ownerId, owner.id))
       .orderBy(desc(ownerInternalNotes.createdAt));
 
+    const syncedRetail = await getOwnerSyncedRetailSummary(owner.id);
+
     const enrichedSubs = ownerSubs.map((s) => ({
       ...s.sub,
       effectiveStatus: computeEffectiveStatus(s.sub.status, s.sub.expiryDate, now),
@@ -120,6 +123,7 @@ export async function GET(
       })),
       activityEvents: events,
       internalNotes: notes,
+      syncedRetail,
     });
   } catch (error) {
     return handleApiError(error);
@@ -178,6 +182,9 @@ export async function PATCH(
             ...(input.shop.pinCode !== undefined ? { pinCode: input.shop.pinCode } : {}),
             ...(input.shop.gstin !== undefined ? { gstin: input.shop.gstin } : {}),
             ...(input.shop.contactNumber !== undefined ? { contactNumber: input.shop.contactNumber } : {}),
+            ...(input.shop.upiId !== undefined ? { upiId: input.shop.upiId?.trim() || null } : {}),
+            ...(input.shop.shopTimings !== undefined ? { shopTimings: input.shop.shopTimings } : {}),
+            ...(input.shop.shopTagline !== undefined ? { shopTagline: input.shop.shopTagline } : {}),
             updatedAt: now,
           })
           .where(eq(shops.id, existingShop.id));
@@ -192,6 +199,9 @@ export async function PATCH(
           pinCode: input.shop.pinCode ?? "",
           gstin: input.shop.gstin ?? null,
           contactNumber: input.shop.contactNumber ?? null,
+          upiId: input.shop.upiId?.trim() || null,
+          shopTimings: input.shop.shopTimings ?? "9:00 AM - 9:00 PM",
+          shopTagline: input.shop.shopTagline ?? "",
         });
       }
     }

@@ -49,6 +49,9 @@ export async function GET(request: Request) {
             pinCode: primaryShop.pinCode,
             gstin: primaryShop.gstin,
             contactNumber: primaryShop.contactNumber,
+            upiId: primaryShop.upiId,
+            shopTimings: primaryShop.shopTimings,
+            shopTagline: primaryShop.shopTagline,
           }
         : null,
     });

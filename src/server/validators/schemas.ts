@@ -369,6 +369,59 @@ export const androidSupportCreateSchema = z.object({
   priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
 });
 
+export const androidPublicSupportCreateSchema = z
+  .object({
+    contactName: z
+      .string()
+      .trim()
+      .max(160)
+      .optional()
+      .transform((v) => v || undefined),
+    contactPhone: z
+      .string()
+      .trim()
+      .max(30)
+      .optional()
+      .transform((v) => v || undefined)
+      .refine((v) => v === undefined || v.length >= 6, {
+        message: "Please enter a valid mobile number",
+      }),
+    contactEmail: z
+      .string()
+      .trim()
+      .max(255)
+      .optional()
+      .transform((v) => (v ? v.toLowerCase() : undefined))
+      .refine((v) => v === undefined || z.string().email().safeParse(v).success, {
+        message: "Please enter a valid email address",
+      }),
+    subject: z.string().trim().min(3, "Subject must be at least 3 characters").max(240),
+    message: z.string().trim().min(5, "Please describe the issue").max(4000),
+    category: z.string().trim().max(80).default("login_issue"),
+    priority: z.enum(["low", "medium", "high", "urgent"]).default("high"),
+    appVersion: z
+      .string()
+      .trim()
+      .max(40)
+      .optional()
+      .transform((v) => v || undefined),
+    deviceModel: z
+      .string()
+      .trim()
+      .max(160)
+      .optional()
+      .transform((v) => v || undefined),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.contactPhone && !data.contactEmail) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["contactPhone"],
+        message: "Please enter either a mobile number or email so our team can contact you",
+      });
+    }
+  });
+
 export const androidSupportReplySchema = z.object({
   message: z.string().min(1).max(4000),
 });

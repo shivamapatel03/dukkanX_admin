@@ -21,7 +21,13 @@ import { formatDateTime } from "@/lib/utils";
 interface TicketItem {
   id: string;
   ticketNumber: string;
-  ownerId: string;
+  ownerId: string | null;
+  source?: string;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  deviceInfo?: string | null;
+  category?: string;
   ownerCode: string;
   ownerName: string;
   ownerEmail: string;
@@ -190,9 +196,16 @@ export default function SupportPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-[var(--dx-lime-text)]">
-                      {t.ticketNumber}
-                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-mono text-[11px] text-[var(--dx-lime-text)]">
+                        {t.ticketNumber}
+                      </span>
+                      {t.source === "pre_login" && (
+                        <span className="rounded bg-[var(--dx-yellow-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--dx-yellow-text)] border border-[var(--dx-warning-border)]">
+                          Pre-Login
+                        </span>
+                      )}
+                    </div>
                     <div className="flex gap-1">
                       <StatusBadge status={t.priority} />
                       <StatusBadge status={t.status} />
@@ -201,7 +214,7 @@ export default function SupportPage() {
                   <div className="mt-1 font-semibold text-[var(--dx-text-primary)] truncate">
                     {t.subject}
                   </div>
-                  <div className="mt-1 text-[11px] text-[var(--dx-text-secondary)]">
+                  <div className="mt-1 text-[11px] text-[var(--dx-text-secondary)] truncate">
                     {t.ownerName} ({t.shopName}) · {t.ownerEmail}
                   </div>
                 </button>
@@ -220,10 +233,15 @@ export default function SupportPage() {
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-[var(--dx-border)] pb-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono text-xs text-[var(--dx-lime-text)]">
                       {activeTicket.ticketNumber}
                     </span>
+                    {activeTicket.source === "pre_login" && (
+                      <span className="rounded bg-[var(--dx-yellow-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--dx-yellow-text)] border border-[var(--dx-warning-border)]">
+                        Pre-Login Issue
+                      </span>
+                    )}
                     <StatusBadge status={activeTicket.status} />
                   </div>
                   <h2 className="mt-1 text-base font-semibold text-[var(--dx-text-primary)]">
@@ -233,6 +251,17 @@ export default function SupportPage() {
                     {activeTicket.ownerName} · {activeTicket.shopName} · {activeTicket.ownerEmail}{" "}
                     · {formatDateTime(activeTicket.createdAt)}
                   </p>
+                  {(activeTicket.contactPhone || activeTicket.contactEmail || activeTicket.deviceInfo) && (
+                    <p className="mt-1 text-[11px] text-[var(--dx-text-secondary)]">
+                      {activeTicket.contactPhone ? `Phone: ${activeTicket.contactPhone}` : ""}
+                      {activeTicket.contactPhone && activeTicket.contactEmail ? " · " : ""}
+                      {activeTicket.contactEmail ? `Email: ${activeTicket.contactEmail}` : ""}
+                      {(activeTicket.contactPhone || activeTicket.contactEmail) && activeTicket.deviceInfo
+                        ? " · "
+                        : ""}
+                      {activeTicket.deviceInfo ? `Device: ${activeTicket.deviceInfo}` : ""}
+                    </p>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <Select
@@ -299,7 +328,9 @@ export default function SupportPage() {
                   placeholder={
                     isInternalNote
                       ? "Write an internal admin note (hidden from shop owner)..."
-                      : "Write reply to shop owner (sends push alert)..."
+                      : activeTicket.ownerId
+                        ? "Write reply to shop owner (sends push alert)..."
+                        : "Save resolution note (pre-login ticket — contact user via phone/email shown above)..."
                   }
                 />
                 <div className="flex items-center justify-between">

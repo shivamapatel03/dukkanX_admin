@@ -1,11 +1,22 @@
 import { eq, asc, and, isNull } from "drizzle-orm";
 import { getDb } from "@/server/db";
-import { supportTickets, supportReplies, shopOwners, shops, adminUsers } from "@/server/db/schema";
-import { apiOk, ApiError, handleApiError, requireAdmin } from "@/server/auth/guards";
+import {
+  supportTickets,
+  supportReplies,
+  shopOwners,
+  shops,
+  adminUsers,
+} from "@/server/db/schema";
+import {
+  apiOk,
+  ApiError,
+  handleApiError,
+  requireAdmin,
+} from "@/server/auth/guards";
 
 export async function GET(
   request: Request,
-  context: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> },
 ) {
   try {
     await requireAdmin(request, "support.read");
@@ -18,11 +29,19 @@ export async function GET(
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
         ownerEmail: shopOwners.email,
+        ownerMobile: shopOwners.mobileNumber,
         shopName: shops.shopName,
       })
       .from(supportTickets)
-      .innerJoin(shopOwners, eq(supportTickets.ownerId, shopOwners.id))
-      .leftJoin(shops, and(eq(shops.ownerId, shopOwners.id), eq(shops.isPrimary, true), isNull(shops.deletedAt)))
+      .leftJoin(shopOwners, eq(supportTickets.ownerId, shopOwners.id))
+      .leftJoin(
+        shops,
+        and(
+          eq(shops.ownerId, shopOwners.id),
+          eq(shops.isPrimary, true),
+          isNull(shops.deletedAt),
+        ),
+      )
       .where(eq(supportTickets.id, id))
       .limit(1);
 
@@ -47,10 +66,17 @@ export async function GET(
     return apiOk({
       ticket: {
         ...row.ticket,
-        ownerCode: row.ownerCode,
-        ownerName: row.ownerName,
-        ownerEmail: row.ownerEmail || "—",
-        shopName: row.shopName || "—",
+        ownerCode: row.ownerCode || (row.ticket.source === "pre_login" ? "PRE-LOGIN" : "GUEST"),
+        ownerName: row.ownerName || row.ticket.contactName || "Guest User",
+        ownerEmail:
+          row.ownerEmail ||
+          row.ownerMobile ||
+          row.ticket.contactEmail ||
+          row.ticket.contactPhone ||
+          "—",
+        shopName:
+          row.shopName ||
+          (row.ticket.source === "pre_login" ? "Pre-Login Issue" : "—"),
       },
       replies,
     });

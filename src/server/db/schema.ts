@@ -786,9 +786,14 @@ export const supportTickets = pgTable(
   {
     id: uuid("id").defaultRandom().primaryKey(),
     ticketNumber: varchar("ticket_number", { length: 32 }).notNull().unique(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => shopOwners.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id").references(() => shopOwners.id, {
+      onDelete: "cascade",
+    }),
+    source: varchar("source", { length: 32 }).notNull().default("owner_app"),
+    contactName: varchar("contact_name", { length: 160 }),
+    contactPhone: varchar("contact_phone", { length: 32 }),
+    contactEmail: varchar("contact_email", { length: 255 }),
+    deviceInfo: varchar("device_info", { length: 200 }),
     subject: varchar("subject", { length: 240 }).notNull(),
     message: text("message").notNull(),
     category: varchar("category", { length: 80 }).notNull().default("general"),
@@ -810,6 +815,7 @@ export const supportTickets = pgTable(
     index("support_tickets_owner_idx").on(table.ownerId),
     index("support_tickets_status_idx").on(table.status),
     index("support_tickets_priority_idx").on(table.priority),
+    index("support_tickets_source_idx").on(table.source),
   ],
 );
 

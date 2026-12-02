@@ -51,7 +51,7 @@ export async function POST(
       })
       .where(eq(supportTickets.id, id));
 
-    if (!input.isInternalNote) {
+    if (!input.isInternalNote && ticket.ownerId) {
       const [campaign] = await db
         .insert(notificationCampaigns)
         .values({

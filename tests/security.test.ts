@@ -27,6 +27,7 @@ import {
   adminBannerSchema,
   androidCreateOrderSchema,
   androidGoogleAuthSchema,
+  androidPublicSupportCreateSchema,
   androidSendOtpSchema,
   androidSyncPushSchema,
   androidValidateCouponSchema,
@@ -392,5 +393,35 @@ describe("DukaanX Security & RBAC", () => {
       expect(validOrderWithNulls.data.planId).toBeUndefined();
       expect(validOrderWithNulls.data.couponCode).toBeUndefined();
     }
+  });
+
+  it("validates pre-login public support tickets safely", () => {
+    const validPreLoginPhone = androidPublicSupportCreateSchema.safeParse({
+      contactName: "Ramesh Kirana",
+      contactPhone: "+919876543210",
+      subject: "OTP not received on Airtel",
+      message: "Clicked continue with mobile number and did not receive OTP within 60 seconds.",
+      category: "login_issue",
+      appVersion: "1.0.0",
+      deviceModel: "TECNO LH8n",
+    });
+    expect(validPreLoginPhone.success).toBe(true);
+
+    const validPreLoginEmail = androidPublicSupportCreateSchema.safeParse({
+      contactEmail: " OWNER@EXAMPLE.COM ",
+      subject: "Google sign-in failed",
+      message: "Google login shows error code 10 on device.",
+    });
+    expect(validPreLoginEmail.success).toBe(true);
+    if (validPreLoginEmail.success) {
+      expect(validPreLoginEmail.data.contactEmail).toBe("owner@example.com");
+      expect(validPreLoginEmail.data.category).toBe("login_issue");
+    }
+
+    const missingContact = androidPublicSupportCreateSchema.safeParse({
+      subject: "Need help logging in",
+      message: "App does not open onboarding screen.",
+    });
+    expect(missingContact.success).toBe(false);
   });
 });

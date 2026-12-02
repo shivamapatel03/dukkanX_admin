@@ -292,6 +292,13 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
         },
       },
       // Android Support & Config
+      "/api/v1/support/public-ticket": {
+        post: {
+          tags: ["Android Support & Config"],
+          summary: "Create a pre-login support ticket from the Welcome screen (Any issue)",
+          responses: { "201": { description: "Pre-login ticket created" } },
+        },
+      },
       "/api/v1/support/tickets": {
         get: {
           tags: ["Android Support & Config"],

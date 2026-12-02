@@ -25,6 +25,9 @@ export async function GET(request: Request) {
         or(
           ilike(supportTickets.ticketNumber, pat),
           ilike(supportTickets.subject, pat),
+          ilike(supportTickets.contactName, pat),
+          ilike(supportTickets.contactPhone, pat),
+          ilike(supportTickets.contactEmail, pat),
           ilike(shopOwners.fullName, pat),
           ilike(shopOwners.email, pat),
           ilike(shops.shopName, pat)
@@ -38,10 +41,11 @@ export async function GET(request: Request) {
         ownerCode: shopOwners.ownerCode,
         ownerName: shopOwners.fullName,
         ownerEmail: shopOwners.email,
+        ownerMobile: shopOwners.mobileNumber,
         shopName: shops.shopName,
       })
       .from(supportTickets)
-      .innerJoin(shopOwners, eq(supportTickets.ownerId, shopOwners.id))
+      .leftJoin(shopOwners, eq(supportTickets.ownerId, shopOwners.id))
       .leftJoin(shops, and(eq(shops.ownerId, shopOwners.id), eq(shops.isPrimary, true), isNull(shops.deletedAt)))
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(supportTickets.lastReplyAt))
@@ -50,10 +54,17 @@ export async function GET(request: Request) {
     return apiOk({
       items: rows.map((r) => ({
         ...r.ticket,
-        ownerCode: r.ownerCode,
-        ownerName: r.ownerName,
-        ownerEmail: r.ownerEmail || "—",
-        shopName: r.shopName || "—",
+        ownerCode: r.ownerCode || (r.ticket.source === "pre_login" ? "PRE-LOGIN" : "GUEST"),
+        ownerName: r.ownerName || r.ticket.contactName || "Guest User",
+        ownerEmail:
+          r.ownerEmail ||
+          r.ownerMobile ||
+          r.ticket.contactEmail ||
+          r.ticket.contactPhone ||
+          "—",
+        shopName:
+          r.shopName ||
+          (r.ticket.source === "pre_login" ? "Pre-Login Issue" : "—"),
       })),
     });
   } catch (error) {

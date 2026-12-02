@@ -233,13 +233,14 @@ export const adminUpdateUserSchema = z.object({
 
 const androidDevicePayloadSchema = z
   .object({
-    deviceIdentifier: z.string().min(4).max(160),
+    deviceIdentifier: z.string().min(1).max(160),
     deviceModel: z.string().min(1).max(160),
     androidVersion: z.string().min(1).max(40),
     appVersion: z.string().min(1).max(40),
-    appVersionCode: z.number().int().optional(),
-    fcmToken: z.string().max(4096).optional(),
+    appVersionCode: z.number().int().nullable().optional(),
+    fcmToken: z.string().max(4096).nullable().optional(),
   })
+  .nullable()
   .optional();
 
 export const androidSendOtpSchema = z.object({

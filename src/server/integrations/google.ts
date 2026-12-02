@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { ApiError } from "@/server/auth/guards";
 
 const GOOGLE_JWKS = createRemoteJWKSet(
@@ -6,10 +6,13 @@ const GOOGLE_JWKS = createRemoteJWKSet(
 );
 
 function getConfiguredGoogleClientIds(): string[] {
-  const raw = process.env.GOOGLE_CLIENT_ID || "";
+  const raw =
+    process.env.GOOGLE_CLIENT_ID ||
+    process.env.GOOGLE_OAUTH_CLIENT_IDS ||
+    "";
   return raw
     .split(",")
-    .map((id) => id.trim())
+    .map((id) => id.trim().replace(/^["']|["']$/g, ""))
     .filter(Boolean);
 }
 
@@ -70,6 +73,37 @@ export async function verifyGoogleIdToken(idToken: string): Promise<{
     };
   } catch (err) {
     if (err instanceof ApiError) throw err;
+
+    let tokenAud: string | string[] | undefined;
+    try {
+      const claims = decodeJwt(idToken.trim());
+      tokenAud = claims.aud;
+    } catch {
+      // ignore malformed JWT decode errors
+    }
+
+    const audMismatch =
+      typeof tokenAud === "string"
+        ? !clientIds.includes(tokenAud)
+        : Array.isArray(tokenAud)
+          ? !tokenAud.some((a) => clientIds.includes(a))
+          : false;
+
+    console.error("[DukaanX Google Auth] Token verification failed", {
+      errorName: err instanceof Error ? err.name : "UnknownError",
+      errorMessage: err instanceof Error ? err.message : String(err),
+      audMismatch,
+      configuredClientCount: clientIds.length,
+    });
+
+    if (audMismatch) {
+      throw new ApiError(
+        401,
+        "INVALID_GOOGLE_TOKEN",
+        "Google sign-in client ID mismatch. Ensure Android uses the matching Web Client ID."
+      );
+    }
+
     throw new ApiError(
       401,
       "INVALID_GOOGLE_TOKEN",

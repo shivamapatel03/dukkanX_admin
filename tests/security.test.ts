@@ -302,6 +302,25 @@ describe("DukaanX Security & RBAC", () => {
         idToken: "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig",
       }).success
     ).toBe(true);
+    expect(
+      androidGoogleAuthSchema.safeParse({
+        idToken: "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig",
+        device: {
+          deviceIdentifier: "abc123",
+          deviceModel: "TECNO LH8n",
+          androidVersion: "14",
+          appVersion: "1.0.0",
+          appVersionCode: null,
+          fcmToken: null,
+        },
+      }).success
+    ).toBe(true);
+    expect(
+      androidGoogleAuthSchema.safeParse({
+        idToken: "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig",
+        device: null,
+      }).success
+    ).toBe(true);
   });
 
   it("validates image-only banners, text-card themed banners, and redirect URLs", () => {

@@ -34,8 +34,8 @@ export interface DevicePayload {
   deviceModel: string;
   androidVersion: string;
   appVersion: string;
-  appVersionCode?: number;
-  fcmToken?: string;
+  appVersionCode?: number | null;
+  fcmToken?: string | null;
 }
 
 function generateOwnerCode(): string {
@@ -45,7 +45,7 @@ function generateOwnerCode(): string {
 
 async function upsertOwnerDevice(
   ownerId: string,
-  device: DevicePayload | undefined,
+  device: DevicePayload | null | undefined,
   now: Date,
 ) {
   if (!device) return null;
@@ -127,7 +127,7 @@ async function upsertOwnerDevice(
 async function finalizeOwnerAuthSession(params: {
   owner: typeof shopOwners.$inferSelect;
   isNewOwner: boolean;
-  device?: DevicePayload;
+  device?: DevicePayload | null;
   authChannelLabel: string;
   ipAddress: string;
   now: Date;
@@ -205,16 +205,20 @@ export async function sendOwnerMobileOtp(params: {
 }) {
   const { countryCode, mobileNumber, fullMobile } = normalizePhoneNumber(
     params.countryCode,
-    params.mobileNumber
+    params.mobileNumber,
   );
   const purpose = params.purpose ?? "owner_auth";
 
-  const phoneLimit = checkRateLimit(`otp:mobile:${fullMobile}`, 6, 10 * 60 * 1000);
+  const phoneLimit = checkRateLimit(
+    `otp:mobile:${fullMobile}`,
+    6,
+    10 * 60 * 1000,
+  );
   if (!phoneLimit.allowed) {
     throw new ApiError(
       429,
       "OTP_RATE_LIMITED",
-      `Too many OTP requests for this mobile number. Try again in ${phoneLimit.retryAfterSeconds}s.`
+      `Too many OTP requests for this mobile number. Try again in ${phoneLimit.retryAfterSeconds}s.`,
     );
   }
 
@@ -253,7 +257,7 @@ export async function sendOwnerMobileOtp(params: {
       throw new ApiError(
         429,
         "OTP_RESEND_COOLDOWN",
-        `Please wait ${waitSeconds}s before requesting another SMS OTP.`
+        `Please wait ${waitSeconds}s before requesting another SMS OTP.`,
       );
     }
   }
@@ -269,7 +273,9 @@ export async function sendOwnerMobileOtp(params: {
       mobileNumber,
       fullMobile,
       email: null,
-      otpHash: sha256(`twilio:${purpose}:${fullMobile}:${smsResult.verificationSid || Date.now()}`),
+      otpHash: sha256(
+        `twilio:${purpose}:${fullMobile}:${smsResult.verificationSid || Date.now()}`,
+      ),
       purpose,
       attempts: 0,
       maxAttempts: 5,
@@ -298,7 +304,10 @@ async function assertTwilioMobileOtp(params: {
   otp: string;
   purpose: "owner_auth" | "owner_phone_link";
 }) {
-  const normalized = normalizePhoneNumber(params.countryCode, params.mobileNumber);
+  const normalized = normalizePhoneNumber(
+    params.countryCode,
+    params.mobileNumber,
+  );
   const db = getDb();
   const now = new Date();
 
@@ -343,15 +352,16 @@ export async function verifyOwnerMobileOtpAndCreateSession(params: {
   mobileNumber: string;
   otp: string;
   ownerName?: string;
-  device?: DevicePayload;
+  device?: DevicePayload | null;
   ipAddress: string;
 }) {
-  const { countryCode, mobileNumber, fullMobile, now } = await assertTwilioMobileOtp({
-    countryCode: params.countryCode,
-    mobileNumber: params.mobileNumber,
-    otp: params.otp,
-    purpose: "owner_auth",
-  });
+  const { countryCode, mobileNumber, fullMobile, now } =
+    await assertTwilioMobileOtp({
+      countryCode: params.countryCode,
+      mobileNumber: params.mobileNumber,
+      otp: params.otp,
+      purpose: "owner_auth",
+    });
 
   const db = getDb();
   let [owner] = await db
@@ -372,7 +382,8 @@ export async function verifyOwnerMobileOtpAndCreateSession(params: {
 
   if (!owner) {
     isNewOwner = true;
-    const defaultName = params.ownerName?.trim() || `Shop Owner (${mobileNumber.slice(-4)})`;
+    const defaultName =
+      params.ownerName?.trim() || `Shop Owner (${mobileNumber.slice(-4)})`;
 
     const [created] = await db
       .insert(shopOwners)
@@ -404,7 +415,11 @@ export async function verifyOwnerMobileOtpAndCreateSession(params: {
     });
   } else {
     if (owner.accountStatus === "deactivated") {
-      throw new ApiError(403, "ACCOUNT_DEACTIVATED", "Account has been deactivated.");
+      throw new ApiError(
+        403,
+        "ACCOUNT_DEACTIVATED",
+        "Account has been deactivated.",
+      );
     }
     const [updated] = await db
       .update(shopOwners)
@@ -412,7 +427,8 @@ export async function verifyOwnerMobileOtpAndCreateSession(params: {
         verificationStatus: "verified",
         lastLoginAt: now,
         lastActiveAt: now,
-        ...(params.ownerName && (!owner.fullName || owner.fullName.startsWith("Shop Owner"))
+        ...(params.ownerName &&
+        (!owner.fullName || owner.fullName.startsWith("Shop Owner"))
           ? { fullName: params.ownerName.trim() }
           : {}),
         updatedAt: now,
@@ -434,15 +450,19 @@ export async function verifyOwnerMobileOtpAndCreateSession(params: {
 
 export async function authenticateOwnerWithGoogle(params: {
   idToken: string;
-  device?: DevicePayload;
+  device?: DevicePayload | null;
   ipAddress: string;
 }) {
-  const ipLimit = checkRateLimit(`google-auth:ip:${params.ipAddress}`, 30, 10 * 60 * 1000);
+  const ipLimit = checkRateLimit(
+    `google-auth:ip:${params.ipAddress}`,
+    30,
+    10 * 60 * 1000,
+  );
   if (!ipLimit.allowed) {
     throw new ApiError(
       429,
       "RATE_LIMITED",
-      `Too many Google sign-in attempts. Try again in ${ipLimit.retryAfterSeconds}s.`
+      `Too many Google sign-in attempts. Try again in ${ipLimit.retryAfterSeconds}s.`,
     );
   }
 
@@ -468,7 +488,11 @@ export async function authenticateOwnerWithGoogle(params: {
   let isNewOwner = false;
 
   if (owner && owner.deletedAt) {
-    throw new ApiError(403, "ACCOUNT_DELETED", "This owner account was deleted. Contact support.");
+    throw new ApiError(
+      403,
+      "ACCOUNT_DELETED",
+      "This owner account was deleted. Contact support.",
+    );
   }
 
   if (!owner) {
@@ -546,12 +570,13 @@ export async function linkOwnerMobileWithOtp(params: {
   otp: string;
   ipAddress: string;
 }) {
-  const { countryCode, mobileNumber, fullMobile, now } = await assertTwilioMobileOtp({
-    countryCode: params.countryCode,
-    mobileNumber: params.mobileNumber,
-    otp: params.otp,
-    purpose: "owner_phone_link",
-  });
+  const { countryCode, mobileNumber, fullMobile, now } =
+    await assertTwilioMobileOtp({
+      countryCode: params.countryCode,
+      mobileNumber: params.mobileNumber,
+      otp: params.otp,
+      purpose: "owner_phone_link",
+    });
 
   const db = getDb();
   const [conflict] = await db
@@ -564,7 +589,7 @@ export async function linkOwnerMobileWithOtp(params: {
     throw new ApiError(
       409,
       "MOBILE_IN_USE",
-      "This mobile number is already linked to another DukaanX account."
+      "This mobile number is already linked to another DukaanX account.",
     );
   }
 
@@ -620,7 +645,7 @@ export async function linkOwnerGoogleAccount(params: {
     throw new ApiError(
       409,
       "GOOGLE_ACCOUNT_IN_USE",
-      "This Google account is already linked to another DukaanX owner."
+      "This Google account is already linked to another DukaanX owner.",
     );
   }
 
@@ -634,7 +659,7 @@ export async function linkOwnerGoogleAccount(params: {
     throw new ApiError(
       409,
       "EMAIL_IN_USE",
-      "This Google email is already linked to another DukaanX owner."
+      "This Google email is already linked to another DukaanX owner.",
     );
   }
 

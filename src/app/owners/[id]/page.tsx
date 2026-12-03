@@ -61,16 +61,23 @@ interface OwnerDetailPayload {
     lastSyncedAt: string | null;
     appSettings: Record<string, unknown>;
     counts: {
+      categories?: number;
       products: number;
       customers: number;
       bills: number;
       udhaarEntries: number;
+      stockLogs?: number;
     };
     kpis: {
       totalBilledInPaise: number;
       totalUdhaarPendingInPaise: number;
       lowStockCount: number;
     };
+    categories?: {
+      id: string;
+      clientCategoryId: string;
+      name: string;
+    }[];
     products: {
       id: string;
       clientProductId: string;
@@ -90,6 +97,7 @@ interface OwnerDetailPayload {
       clientCustomerId: string;
       fullName: string;
       phoneNumber: string;
+      totalPurchasesInPaise?: number;
       udhaarBalanceInPaise: number;
       creditLimitInPaise: number;
     }[];
@@ -113,6 +121,17 @@ interface OwnerDetailPayload {
       paymentMode: string;
       note: string;
       recordedAt: string;
+    }[];
+    stockLogs?: {
+      id: string;
+      clientLogId: string;
+      productName: string;
+      adjustmentType: string;
+      quantityChange: number;
+      previousStock: number;
+      newStock: number;
+      note: string;
+      adjustedAt: string;
     }[];
   };
   accountSummary: {
@@ -195,7 +214,7 @@ export default function OwnerDetailsPage() {
   const [editUpiId, setEditUpiId] = useState("");
   const [editTimings, setEditTimings] = useState("9:00 AM - 9:00 PM");
   const [editTagline, setEditTagline] = useState("");
-  const [retailTab, setRetailTab] = useState<"products" | "bills" | "customers" | "settings">("products");
+  const [retailTab, setRetailTab] = useState<"products" | "bills" | "customers" | "stockLogs" | "settings">("products");
 
   const [subModal, setSubModal] = useState<"trial" | "assign" | "extend" | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState("");
@@ -753,6 +772,7 @@ export default function OwnerDetailsPage() {
                     { key: "products", label: `Products (${detail.syncedRetail.products.length})` },
                     { key: "bills", label: `Bills (${detail.syncedRetail.bills.length})` },
                     { key: "customers", label: `Customers & Udhaar (${detail.syncedRetail.customers.length})` },
+                    { key: "stockLogs", label: `Stock Logs (${detail.syncedRetail.stockLogs?.length ?? 0})` },
                     { key: "settings", label: "App Settings & QR Snapshot" },
                   ] as const
                 ).map((t) => (
@@ -863,6 +883,7 @@ export default function OwnerDetailsPage() {
                         <tr className="border-b border-[var(--dx-border)] text-[10px] uppercase text-[var(--dx-text-secondary)]">
                           <th className="py-2 px-2">Customer</th>
                           <th className="py-2 px-2">Phone</th>
+                          <th className="py-2 px-2">Total Purchases</th>
                           <th className="py-2 px-2">Pending Udhaar</th>
                           <th className="py-2 px-2">Credit Limit</th>
                         </tr>
@@ -872,12 +893,50 @@ export default function OwnerDetailsPage() {
                           <tr key={c.id}>
                             <td className="py-2 px-2 font-medium text-[var(--dx-text-primary)]">{c.fullName}</td>
                             <td className="py-2 px-2 font-mono text-[var(--dx-text-secondary)]">{c.phoneNumber || "—"}</td>
+                            <td className="py-2 px-2 text-[var(--dx-lime-text)]">
+                              {formatInrFromPaise(c.totalPurchasesInPaise ?? 0)}
+                            </td>
                             <td className="py-2 px-2 font-semibold text-[var(--dx-danger-text)]">
                               {formatInrFromPaise(c.udhaarBalanceInPaise)}
                             </td>
                             <td className="py-2 px-2 text-[var(--dx-text-secondary)]">
                               {c.creditLimitInPaise > 0 ? formatInrFromPaise(c.creditLimitInPaise) : "—"}
                             </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              )}
+
+              {retailTab === "stockLogs" && (
+                (detail.syncedRetail.stockLogs?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-[var(--dx-text-secondary)]">No synced stock adjustment logs yet.</p>
+                ) : (
+                  <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-[var(--dx-border)] text-[10px] uppercase text-[var(--dx-text-secondary)]">
+                          <th className="py-2 px-2">Product</th>
+                          <th className="py-2 px-2">Type</th>
+                          <th className="py-2 px-2">Change</th>
+                          <th className="py-2 px-2">Prev -&gt; New</th>
+                          <th className="py-2 px-2">Note</th>
+                          <th className="py-2 px-2">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--dx-border)]">
+                        {detail.syncedRetail.stockLogs?.map((log) => (
+                          <tr key={log.id}>
+                            <td className="py-2 px-2 font-medium text-[var(--dx-text-primary)]">{log.productName || "—"}</td>
+                            <td className="py-2 px-2"><StatusBadge status={log.adjustmentType.toLowerCase()} /></td>
+                            <td className="py-2 px-2 font-mono text-[var(--dx-lime-text)]">{log.quantityChange}</td>
+                            <td className="py-2 px-2 font-mono text-[var(--dx-text-secondary)]">
+                              {log.previousStock} -&gt; {log.newStock}
+                            </td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">{log.note || "—"}</td>
+                            <td className="py-2 px-2 text-[var(--dx-text-secondary)]">{formatDateTime(log.adjustedAt)}</td>
                           </tr>
                         ))}
                       </tbody>

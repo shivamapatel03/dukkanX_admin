@@ -36,6 +36,9 @@ export async function POST(request: Request) {
             ? { shopTimings: input.shopTimings.trim() || existingPrimary.shopTimings }
             : {}),
           ...(input.shopTagline !== undefined ? { shopTagline: input.shopTagline.trim() } : {}),
+          ...(input.currencySymbol !== undefined ? { currencySymbol: input.currencySymbol.trim() || "₹" } : {}),
+          ...(input.isGstEnabled !== undefined ? { isGstEnabled: input.isGstEnabled } : {}),
+          ...(input.isGstInclusive !== undefined ? { isGstInclusive: input.isGstInclusive } : {}),
           updatedAt: now,
         })
         .where(eq(shops.id, existingPrimary.id))
@@ -59,6 +62,9 @@ export async function POST(request: Request) {
         upiId: input.upiId?.trim() || null,
         shopTimings: input.shopTimings?.trim() || "9:00 AM - 9:00 PM",
         shopTagline: input.shopTagline?.trim() || "",
+        currencySymbol: input.currencySymbol?.trim() || "₹",
+        isGstEnabled: input.isGstEnabled ?? false,
+        isGstInclusive: input.isGstInclusive ?? false,
         isPrimary: true,
       })
       .returning();

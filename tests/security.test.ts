@@ -443,4 +443,108 @@ describe("DukaanX Security & RBAC", () => {
     });
     expect(missingContact.success).toBe(false);
   });
+
+  it("normalizes Android Room sync payloads including categories, stock logs, uppercase enums, and nullables", () => {
+    const parsed = androidSyncPushSchema.safeParse({
+      shop: {
+        shopName: "Shree Kirana",
+        currencySymbol: "₹",
+        isGstEnabled: true,
+        isGstInclusive: false,
+      },
+      categories: [
+        { clientCategoryId: "cat-1", name: "Beverages", clientUpdatedAt: "2026-12-03T12:00:00Z" },
+      ],
+      products: [
+        {
+          clientProductId: "prod-1",
+          name: "Tea Pack",
+          barcode: null,
+          category: null,
+          unit: null,
+          purchasePriceInPaise: 4000,
+          sellingPriceInPaise: 5000,
+          mrpInPaise: 5500,
+          gstPercent: 5,
+          stockQuantity: 10,
+          lowStockThreshold: 2,
+          clientUpdatedAt: "2026-12-03T12:00:00Z",
+        },
+      ],
+      customers: [
+        {
+          clientCustomerId: "cust-1",
+          fullName: "Ramesh",
+          phoneNumber: "9876543210",
+          address: null,
+          notes: null,
+          totalPurchasesInPaise: 15000,
+          udhaarBalanceInPaise: 5000,
+        },
+      ],
+      bills: [
+        {
+          clientBillId: "bill-1",
+          billNumber: "INV-20261203-0001",
+          clientCustomerId: "cust-1",
+          customerName: "Ramesh",
+          customerPhone: null,
+          subtotalInPaise: 5000,
+          discountInPaise: 0,
+          gstInPaise: 250,
+          totalInPaise: 5250,
+          paidAmountInPaise: 5250,
+          udhaarAmountInPaise: 0,
+          paymentMode: "CASH",
+          status: "PAID",
+          items: [
+            {
+              clientProductId: null,
+              name: "Tea Pack",
+              quantity: 1,
+              unit: null,
+              unitPriceInPaise: 5000,
+              discountInPaise: 0,
+              gstPercent: 5,
+              totalInPaise: 5250,
+            },
+          ],
+        },
+      ],
+      udhaarEntries: [
+        {
+          clientEntryId: "udh-1",
+          clientCustomerId: "cust-1",
+          clientBillId: "bill-1",
+          entryType: "CREDIT",
+          amountInPaise: 5000,
+          paymentMode: "CASH",
+          note: null,
+        },
+      ],
+      stockLogs: [
+        {
+          clientLogId: "log-1",
+          clientProductId: "prod-1",
+          productName: "Tea Pack",
+          adjustmentType: "sale",
+          quantityChange: -1,
+          previousStock: 10,
+          newStock: 9,
+          note: null,
+        },
+      ],
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.products[0].barcode).toBe("");
+      expect(parsed.data.products[0].category).toBe("General");
+      expect(parsed.data.bills[0].paymentMode).toBe("cash");
+      expect(parsed.data.bills[0].status).toBe("paid");
+      expect(parsed.data.udhaarEntries[0].entryType).toBe("credit_given");
+      expect(parsed.data.stockLogs[0].adjustmentType).toBe("SALE");
+      expect(parsed.data.customers[0].totalPurchasesInPaise).toBe(15000);
+    }
+  });
 });

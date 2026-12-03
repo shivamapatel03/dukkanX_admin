@@ -60,6 +60,9 @@ export async function PATCH(request: Request) {
           ? { shopTimings: input.shopTimings.trim() || shop.shopTimings }
           : {}),
         ...(input.shopTagline !== undefined ? { shopTagline: input.shopTagline.trim() } : {}),
+        ...(input.currencySymbol !== undefined ? { currencySymbol: input.currencySymbol.trim() || "₹" } : {}),
+        ...(input.isGstEnabled !== undefined ? { isGstEnabled: input.isGstEnabled } : {}),
+        ...(input.isGstInclusive !== undefined ? { isGstInclusive: input.isGstInclusive } : {}),
         updatedAt: now,
       })
       .where(eq(shops.id, shop.id))

@@ -4,11 +4,13 @@ import { getDb } from "@/server/db";
 import {
   ownerDevices,
   shopBills,
+  shopCategories,
   shopCloudSnapshots,
   shopCustomers,
   shopOwners,
   shopProducts,
   shops,
+  shopStockLogs,
   shopUdhaarEntries,
 } from "@/server/db/schema";
 import type { androidSyncPushSchema } from "@/server/validators/schemas";
@@ -43,7 +45,11 @@ export function resolveSyncDeletedAt(
 
 async function countActiveShopRecords(ownerId: string) {
   const db = getDb();
-  const [prodCount, custCount, billCount, udhaarCount] = await Promise.all([
+  const [catCount, prodCount, custCount, billCount, udhaarCount, logCount] = await Promise.all([
+    db
+      .select({ value: count() })
+      .from(shopCategories)
+      .where(and(eq(shopCategories.ownerId, ownerId), isNull(shopCategories.deletedAt))),
     db
       .select({ value: count() })
       .from(shopProducts)
@@ -60,13 +66,19 @@ async function countActiveShopRecords(ownerId: string) {
       .select({ value: count() })
       .from(shopUdhaarEntries)
       .where(and(eq(shopUdhaarEntries.ownerId, ownerId), isNull(shopUdhaarEntries.deletedAt))),
+    db
+      .select({ value: count() })
+      .from(shopStockLogs)
+      .where(and(eq(shopStockLogs.ownerId, ownerId), isNull(shopStockLogs.deletedAt))),
   ]);
 
   return {
+    categories: Number(catCount[0]?.value ?? 0),
     products: Number(prodCount[0]?.value ?? 0),
     customers: Number(custCount[0]?.value ?? 0),
     bills: Number(billCount[0]?.value ?? 0),
     udhaarEntries: Number(udhaarCount[0]?.value ?? 0),
+    stockLogs: Number(logCount[0]?.value ?? 0),
   };
 }
 
@@ -123,6 +135,15 @@ export async function pushOwnerShopData(params: {
           ...(input.shop.shopTagline !== undefined
             ? { shopTagline: input.shop.shopTagline.trim() }
             : {}),
+          ...(input.shop.currencySymbol !== undefined
+            ? { currencySymbol: input.shop.currencySymbol.trim() || "₹" }
+            : {}),
+          ...(input.shop.isGstEnabled !== undefined
+            ? { isGstEnabled: input.shop.isGstEnabled }
+            : {}),
+          ...(input.shop.isGstInclusive !== undefined
+            ? { isGstInclusive: input.shop.isGstInclusive }
+            : {}),
           updatedAt: now,
         })
         .where(eq(shops.id, existingShop.id));
@@ -140,9 +161,36 @@ export async function pushOwnerShopData(params: {
         upiId: input.shop.upiId?.trim() || null,
         shopTimings: input.shop.shopTimings?.trim() || "9:00 AM - 9:00 PM",
         shopTagline: input.shop.shopTagline?.trim() || "",
+        currencySymbol: input.shop.currencySymbol?.trim() || "₹",
+        isGstEnabled: input.shop.isGstEnabled ?? false,
+        isGstInclusive: input.shop.isGstInclusive ?? false,
         isPrimary: true,
       });
     }
+  }
+
+  for (const cat of input.categories) {
+    const clientUpdatedAt = parseSyncTimestamp(cat.clientUpdatedAt, now);
+    const deletedAt = resolveSyncDeletedAt(cat.deleted, cat.deletedAt, now);
+    await db
+      .insert(shopCategories)
+      .values({
+        ownerId,
+        clientCategoryId: cat.clientCategoryId,
+        name: cat.name.trim(),
+        clientUpdatedAt,
+        deletedAt,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [shopCategories.ownerId, shopCategories.clientCategoryId],
+        set: {
+          name: cat.name.trim(),
+          clientUpdatedAt,
+          deletedAt,
+          updatedAt: now,
+        },
+      });
   }
 
   for (const p of input.products) {
@@ -202,6 +250,7 @@ export async function pushOwnerShopData(params: {
         fullName: c.fullName.trim(),
         phoneNumber: c.phoneNumber.trim(),
         address: c.address.trim(),
+        totalPurchasesInPaise: c.totalPurchasesInPaise,
         udhaarBalanceInPaise: c.udhaarBalanceInPaise,
         creditLimitInPaise: c.creditLimitInPaise,
         notes: c.notes.trim(),
@@ -215,6 +264,7 @@ export async function pushOwnerShopData(params: {
           fullName: c.fullName.trim(),
           phoneNumber: c.phoneNumber.trim(),
           address: c.address.trim(),
+          totalPurchasesInPaise: c.totalPurchasesInPaise,
           udhaarBalanceInPaise: c.udhaarBalanceInPaise,
           creditLimitInPaise: c.creditLimitInPaise,
           notes: c.notes.trim(),
@@ -313,6 +363,45 @@ export async function pushOwnerShopData(params: {
       });
   }
 
+  for (const l of input.stockLogs) {
+    const adjustedAt = parseSyncTimestamp(l.adjustedAt, now);
+    const clientUpdatedAt = parseSyncTimestamp(l.clientUpdatedAt, now);
+    const deletedAt = resolveSyncDeletedAt(l.deleted, l.deletedAt, now);
+    await db
+      .insert(shopStockLogs)
+      .values({
+        ownerId,
+        clientLogId: l.clientLogId,
+        clientProductId: l.clientProductId,
+        productName: l.productName.trim(),
+        adjustmentType: l.adjustmentType,
+        quantityChange: l.quantityChange,
+        previousStock: l.previousStock,
+        newStock: l.newStock,
+        note: l.note.trim(),
+        adjustedAt,
+        clientUpdatedAt,
+        deletedAt,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [shopStockLogs.ownerId, shopStockLogs.clientLogId],
+        set: {
+          clientProductId: l.clientProductId,
+          productName: l.productName.trim(),
+          adjustmentType: l.adjustmentType,
+          quantityChange: l.quantityChange,
+          previousStock: l.previousStock,
+          newStock: l.newStock,
+          note: l.note.trim(),
+          adjustedAt,
+          clientUpdatedAt,
+          deletedAt,
+          updatedAt: now,
+        },
+      });
+  }
+
   const [existingSnap] = await db
     .select()
     .from(shopCloudSnapshots)
@@ -333,10 +422,12 @@ export async function pushOwnerShopData(params: {
       appSettings: mergedSettings,
       deviceIdentifier: input.deviceIdentifier ?? null,
       appVersion: input.appVersion ?? null,
+      syncedCategoryCount: totals.categories,
       syncedProductCount: totals.products,
       syncedCustomerCount: totals.customers,
       syncedBillCount: totals.bills,
       syncedUdhaarCount: totals.udhaarEntries,
+      syncedStockLogCount: totals.stockLogs,
       lastSyncedAt: now,
       updatedAt: now,
     })
@@ -346,10 +437,12 @@ export async function pushOwnerShopData(params: {
         appSettings: mergedSettings,
         ...(input.deviceIdentifier !== undefined ? { deviceIdentifier: input.deviceIdentifier } : {}),
         ...(input.appVersion !== undefined ? { appVersion: input.appVersion } : {}),
+        syncedCategoryCount: totals.categories,
         syncedProductCount: totals.products,
         syncedCustomerCount: totals.customers,
         syncedBillCount: totals.bills,
         syncedUdhaarCount: totals.udhaarEntries,
+        syncedStockLogCount: totals.stockLogs,
         lastSyncedAt: now,
         updatedAt: now,
       },
@@ -368,16 +461,18 @@ export async function pushOwnerShopData(params: {
   }
 
   const batchCount =
+    input.categories.length +
     input.products.length +
     input.customers.length +
     input.bills.length +
-    input.udhaarEntries.length;
+    input.udhaarEntries.length +
+    input.stockLogs.length;
 
   if (batchCount > 0 || input.appSettings !== undefined) {
     await recordOwnerActivityEvent({
       ownerId,
       eventType: "shop_data_synced",
-      description: `Cloud synced ${input.products.length} products, ${input.customers.length} customers, ${input.bills.length} bills, ${input.udhaarEntries.length} udhaar entries`,
+      description: `Cloud synced ${input.categories.length} categories, ${input.products.length} products, ${input.customers.length} customers, ${input.bills.length} bills, ${input.udhaarEntries.length} udhaar entries, ${input.stockLogs.length} stock logs`,
       ipAddress: params.ipAddress,
     });
   }
@@ -385,10 +480,12 @@ export async function pushOwnerShopData(params: {
   return {
     syncedAt: now.toISOString(),
     batchCounts: {
+      categories: input.categories.length,
       products: input.products.length,
       customers: input.customers.length,
       bills: input.bills.length,
       udhaarEntries: input.udhaarEntries.length,
+      stockLogs: input.stockLogs.length,
     },
     totals,
   };
@@ -432,6 +529,11 @@ export async function pullOwnerShopData(params: {
     .where(eq(shopCloudSnapshots.ownerId, params.ownerId))
     .limit(1);
 
+  const catWhere =
+    isIncremental && sinceDate
+      ? and(eq(shopCategories.ownerId, params.ownerId), gt(shopCategories.updatedAt, sinceDate))
+      : and(eq(shopCategories.ownerId, params.ownerId), isNull(shopCategories.deletedAt));
+
   const prodWhere =
     isIncremental && sinceDate
       ? and(eq(shopProducts.ownerId, params.ownerId), gt(shopProducts.updatedAt, sinceDate))
@@ -455,7 +557,13 @@ export async function pullOwnerShopData(params: {
         )
       : and(eq(shopUdhaarEntries.ownerId, params.ownerId), isNull(shopUdhaarEntries.deletedAt));
 
-  const [products, customers, bills, udhaarEntries, totals] = await Promise.all([
+  const logWhere =
+    isIncremental && sinceDate
+      ? and(eq(shopStockLogs.ownerId, params.ownerId), gt(shopStockLogs.updatedAt, sinceDate))
+      : and(eq(shopStockLogs.ownerId, params.ownerId), isNull(shopStockLogs.deletedAt));
+
+  const [categories, products, customers, bills, udhaarEntries, stockLogs, totals] = await Promise.all([
+    db.select().from(shopCategories).where(catWhere).orderBy(desc(shopCategories.updatedAt)),
     db.select().from(shopProducts).where(prodWhere).orderBy(desc(shopProducts.updatedAt)),
     db.select().from(shopCustomers).where(custWhere).orderBy(desc(shopCustomers.updatedAt)),
     db.select().from(shopBills).where(billWhere).orderBy(desc(shopBills.billedAt)),
@@ -464,6 +572,7 @@ export async function pullOwnerShopData(params: {
       .from(shopUdhaarEntries)
       .where(udhaarWhere)
       .orderBy(desc(shopUdhaarEntries.recordedAt)),
+    db.select().from(shopStockLogs).where(logWhere).orderBy(desc(shopStockLogs.adjustedAt)),
     countActiveShopRecords(params.ownerId),
   ]);
 
@@ -474,10 +583,12 @@ export async function pullOwnerShopData(params: {
     shop: shop ?? null,
     appSettings: snapshot?.appSettings ?? {},
     lastSyncedAt: snapshot?.lastSyncedAt?.toISOString() ?? null,
+    categories,
     products,
     customers,
     bills,
     udhaarEntries,
+    stockLogs,
     totals,
   };
 }
@@ -485,39 +596,52 @@ export async function pullOwnerShopData(params: {
 export async function getOwnerSyncedRetailSummary(ownerId: string) {
   const db = getDb();
 
-  const [snapshot, products, customers, bills, udhaarEntries, totals] = await Promise.all([
-    db
-      .select()
-      .from(shopCloudSnapshots)
-      .where(eq(shopCloudSnapshots.ownerId, ownerId))
-      .limit(1)
-      .then((rows) => rows[0] ?? null),
-    db
-      .select()
-      .from(shopProducts)
-      .where(and(eq(shopProducts.ownerId, ownerId), isNull(shopProducts.deletedAt)))
-      .orderBy(desc(shopProducts.updatedAt))
-      .limit(100),
-    db
-      .select()
-      .from(shopCustomers)
-      .where(and(eq(shopCustomers.ownerId, ownerId), isNull(shopCustomers.deletedAt)))
-      .orderBy(desc(shopCustomers.udhaarBalanceInPaise), desc(shopCustomers.updatedAt))
-      .limit(100),
-    db
-      .select()
-      .from(shopBills)
-      .where(and(eq(shopBills.ownerId, ownerId), isNull(shopBills.deletedAt)))
-      .orderBy(desc(shopBills.billedAt))
-      .limit(100),
-    db
-      .select()
-      .from(shopUdhaarEntries)
-      .where(and(eq(shopUdhaarEntries.ownerId, ownerId), isNull(shopUdhaarEntries.deletedAt)))
-      .orderBy(desc(shopUdhaarEntries.recordedAt))
-      .limit(100),
-    countActiveShopRecords(ownerId),
-  ]);
+  const [snapshot, categories, products, customers, bills, udhaarEntries, stockLogs, totals] =
+    await Promise.all([
+      db
+        .select()
+        .from(shopCloudSnapshots)
+        .where(eq(shopCloudSnapshots.ownerId, ownerId))
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
+      db
+        .select()
+        .from(shopCategories)
+        .where(and(eq(shopCategories.ownerId, ownerId), isNull(shopCategories.deletedAt)))
+        .orderBy(desc(shopCategories.updatedAt))
+        .limit(100),
+      db
+        .select()
+        .from(shopProducts)
+        .where(and(eq(shopProducts.ownerId, ownerId), isNull(shopProducts.deletedAt)))
+        .orderBy(desc(shopProducts.updatedAt))
+        .limit(100),
+      db
+        .select()
+        .from(shopCustomers)
+        .where(and(eq(shopCustomers.ownerId, ownerId), isNull(shopCustomers.deletedAt)))
+        .orderBy(desc(shopCustomers.udhaarBalanceInPaise), desc(shopCustomers.updatedAt))
+        .limit(100),
+      db
+        .select()
+        .from(shopBills)
+        .where(and(eq(shopBills.ownerId, ownerId), isNull(shopBills.deletedAt)))
+        .orderBy(desc(shopBills.billedAt))
+        .limit(100),
+      db
+        .select()
+        .from(shopUdhaarEntries)
+        .where(and(eq(shopUdhaarEntries.ownerId, ownerId), isNull(shopUdhaarEntries.deletedAt)))
+        .orderBy(desc(shopUdhaarEntries.recordedAt))
+        .limit(100),
+      db
+        .select()
+        .from(shopStockLogs)
+        .where(and(eq(shopStockLogs.ownerId, ownerId), isNull(shopStockLogs.deletedAt)))
+        .orderBy(desc(shopStockLogs.adjustedAt))
+        .limit(100),
+      countActiveShopRecords(ownerId),
+    ]);
 
   const [billAgg, udhaarAgg, lowStockAgg] = await Promise.all([
     db
@@ -554,9 +678,11 @@ export async function getOwnerSyncedRetailSummary(ownerId: string) {
       totalUdhaarPendingInPaise: Number(udhaarAgg[0]?.totalUdhaarPendingInPaise ?? 0),
       lowStockCount: Number(lowStockAgg[0]?.value ?? 0),
     },
+    categories,
     products,
     customers,
     bills,
     udhaarEntries,
+    stockLogs,
   };
 }

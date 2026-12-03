@@ -293,6 +293,9 @@ export const androidShopSchema = z.object({
   upiId: z.string().max(120).nullable().optional(),
   shopTimings: z.string().max(120).optional(),
   shopTagline: z.string().max(240).optional(),
+  currencySymbol: z.string().max(12).optional(),
+  isGstEnabled: z.boolean().optional(),
+  isGstInclusive: z.boolean().optional(),
 });
 
 export const androidShopPatchSchema = androidShopSchema.partial();
@@ -551,13 +554,32 @@ export const androidBannerTrackSchema = z.object({
 
 const syncTimestampSchema = z.union([z.string().max(64), z.number().int()]).nullable().optional();
 
+const nullableStringWithDefault = (max: number, fallback: string) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => {
+      if (v === null || v === undefined) return fallback;
+      return v;
+    });
+
+const syncCategorySchema = z.object({
+  clientCategoryId: z.string().min(1).max(128),
+  name: z.string().min(1).max(100),
+  clientUpdatedAt: syncTimestampSchema,
+  deleted: z.boolean().optional(),
+  deletedAt: syncTimestampSchema,
+});
+
 const syncProductSchema = z.object({
   clientProductId: z.string().min(1).max(128),
   name: z.string().min(1).max(200),
-  sku: z.string().max(80).default(""),
-  barcode: z.string().max(120).default(""),
-  category: z.string().max(100).default("General"),
-  unit: z.string().max(32).default("pcs"),
+  sku: nullableStringWithDefault(80, ""),
+  barcode: nullableStringWithDefault(120, ""),
+  category: nullableStringWithDefault(100, "General").transform((v) => v.trim() || "General"),
+  unit: nullableStringWithDefault(32, "pcs").transform((v) => v.trim() || "pcs"),
   purchasePriceInPaise: z.number().int().min(0).default(0),
   sellingPriceInPaise: z.number().int().min(0).default(0),
   mrpInPaise: z.number().int().min(0).default(0),
@@ -573,23 +595,47 @@ const syncProductSchema = z.object({
 const syncCustomerSchema = z.object({
   clientCustomerId: z.string().min(1).max(128),
   fullName: z.string().min(1).max(160),
-  phoneNumber: z.string().max(30).default(""),
-  address: z.string().max(500).default(""),
+  phoneNumber: nullableStringWithDefault(30, ""),
+  address: nullableStringWithDefault(500, ""),
+  totalPurchasesInPaise: z.number().int().min(0).default(0),
   udhaarBalanceInPaise: z.number().int().default(0),
   creditLimitInPaise: z.number().int().min(0).default(0),
-  notes: z.string().max(1000).default(""),
+  notes: nullableStringWithDefault(1000, ""),
   clientUpdatedAt: syncTimestampSchema,
   deleted: z.boolean().optional(),
   deletedAt: syncTimestampSchema,
 });
 
 const syncBillItemSchema = z.object({
-  clientProductId: z.string().max(128).optional(),
+  clientProductId: z
+    .string()
+    .max(128)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
   name: z.string().min(1).max(200),
   quantity: z.number(),
-  unit: z.string().max(32).optional(),
+  unit: z
+    .string()
+    .max(32)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? undefined),
   unitPriceInPaise: z.number().int().min(0),
-  gstPercent: z.number().min(0).max(100).optional(),
+  discountInPaise: z
+    .number()
+    .int()
+    .min(0)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? 0),
+  gstPercent: z
+    .number()
+    .min(0)
+    .max(100)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? 0),
   totalInPaise: z.number().int(),
 });
 
@@ -597,16 +643,26 @@ const syncBillSchema = z.object({
   clientBillId: z.string().min(1).max(128),
   billNumber: z.string().min(1).max(64),
   clientCustomerId: z.string().max(128).nullable().optional(),
-  customerName: z.string().max(160).default("Walk-in Customer"),
-  customerPhone: z.string().max(30).default(""),
+  customerName: nullableStringWithDefault(160, "Walk-in Customer").transform(
+    (v) => v.trim() || "Walk-in Customer"
+  ),
+  customerPhone: nullableStringWithDefault(30, ""),
   subtotalInPaise: z.number().int().default(0),
   discountInPaise: z.number().int().min(0).default(0),
   gstInPaise: z.number().int().min(0).default(0),
   totalInPaise: z.number().int().default(0),
   paidAmountInPaise: z.number().int().min(0).default(0),
   udhaarAmountInPaise: z.number().int().min(0).default(0),
-  paymentMode: z.enum(["cash", "upi", "card", "udhaar", "split"]).default("cash"),
-  status: z.enum(["paid", "partial", "udhaar", "cancelled"]).default("paid"),
+  paymentMode: z
+    .string()
+    .default("cash")
+    .transform((v) => v.trim().toLowerCase())
+    .pipe(z.enum(["cash", "upi", "card", "udhaar", "split"])),
+  status: z
+    .string()
+    .default("paid")
+    .transform((v) => v.trim().toLowerCase())
+    .pipe(z.enum(["paid", "partial", "udhaar", "cancelled"])),
   items: z.array(syncBillItemSchema).max(500).default([]),
   billedAt: syncTimestampSchema,
   clientUpdatedAt: syncTimestampSchema,
@@ -618,11 +674,42 @@ const syncUdhaarEntrySchema = z.object({
   clientEntryId: z.string().min(1).max(128),
   clientCustomerId: z.string().min(1).max(128),
   clientBillId: z.string().max(128).nullable().optional(),
-  entryType: z.enum(["credit_given", "payment_received", "adjustment"]),
+  entryType: z
+    .string()
+    .transform((v) => {
+      const normalized = v.trim().toLowerCase();
+      if (normalized === "credit") return "credit_given";
+      if (normalized === "payment") return "payment_received";
+      return normalized;
+    })
+    .pipe(z.enum(["credit_given", "payment_received", "adjustment"])),
   amountInPaise: z.number().int().min(0).default(0),
-  paymentMode: z.enum(["cash", "upi", "card", "bank", "other"]).default("cash"),
-  note: z.string().max(500).default(""),
+  paymentMode: z
+    .string()
+    .default("cash")
+    .transform((v) => v.trim().toLowerCase())
+    .pipe(z.enum(["cash", "upi", "card", "bank", "other"])),
+  note: nullableStringWithDefault(500, ""),
   recordedAt: syncTimestampSchema,
+  clientUpdatedAt: syncTimestampSchema,
+  deleted: z.boolean().optional(),
+  deletedAt: syncTimestampSchema,
+});
+
+const syncStockLogSchema = z.object({
+  clientLogId: z.string().min(1).max(128),
+  clientProductId: z.string().min(1).max(128),
+  productName: nullableStringWithDefault(200, ""),
+  adjustmentType: z
+    .string()
+    .default("CORRECTION")
+    .transform((v) => v.trim().toUpperCase())
+    .pipe(z.enum(["RESTOCK", "SALE", "CORRECTION", "DAMAGE"])),
+  quantityChange: z.number().default(0),
+  previousStock: z.number().default(0),
+  newStock: z.number().default(0),
+  note: nullableStringWithDefault(500, ""),
+  adjustedAt: syncTimestampSchema,
   clientUpdatedAt: syncTimestampSchema,
   deleted: z.boolean().optional(),
   deletedAt: syncTimestampSchema,
@@ -637,9 +724,11 @@ export const androidSyncPushSchema = z.object({
     })
     .optional(),
   shop: androidShopPatchSchema.optional(),
+  categories: z.array(syncCategorySchema).max(500).default([]),
   products: z.array(syncProductSchema).max(1000).default([]),
   customers: z.array(syncCustomerSchema).max(1000).default([]),
   bills: z.array(syncBillSchema).max(1000).default([]),
   udhaarEntries: z.array(syncUdhaarEntrySchema).max(1000).default([]),
+  stockLogs: z.array(syncStockLogSchema).max(2000).default([]),
   appSettings: z.record(z.string(), z.unknown()).optional(),
 });

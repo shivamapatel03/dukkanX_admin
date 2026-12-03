@@ -31,10 +31,12 @@ export async function GET(request: Request) {
       retailData: {
         lastSyncedAt: syncedRetail.lastSyncedAt,
         appSettings: syncedRetail.appSettings,
+        categories: syncedRetail.categories,
         products: syncedRetail.products,
         customers: syncedRetail.customers,
         bills: syncedRetail.bills,
         udhaarEntries: syncedRetail.udhaarEntries,
+        stockLogs: syncedRetail.stockLogs,
         totals: syncedRetail.totals,
       },
     });

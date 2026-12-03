@@ -94,6 +94,36 @@ export function buildOpenApiSpec(baseUrl = "http://localhost:3000") {
           responses: { "200": { description: "Authenticated owner session + subscription status" } },
         },
       },
+      "/api/v1/auth/send-email-otp": {
+        post: {
+          tags: ["Android Auth"],
+          summary: "Send 6-digit Email OTP via SMTP for shop owner login",
+          responses: { "200": { description: "Email OTP dispatched" }, "429": { description: "Rate limited" } },
+        },
+      },
+      "/api/v1/auth/verify-email-otp": {
+        post: {
+          tags: ["Android Auth"],
+          summary: "Verify Email OTP, create/retrieve owner, issue secure session tokens",
+          responses: { "200": { description: "Authenticated owner session + subscription status" } },
+        },
+      },
+      "/api/v1/owner/email/send-otp": {
+        post: {
+          tags: ["Android Owner & Shop"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Send Email OTP to verify or link email address on authenticated owner account",
+          responses: { "200": { description: "Email OTP dispatched" } },
+        },
+      },
+      "/api/v1/owner/email/verify-otp": {
+        post: {
+          tags: ["Android Owner & Shop"],
+          security: [{ OwnerBearerAuth: [] }],
+          summary: "Verify Email OTP and attach verified email address to authenticated owner",
+          responses: { "200": { description: "Email verified" } },
+        },
+      },
       "/api/v1/owner/link-phone/send-otp": {
         post: {
           tags: ["Android Owner & Shop"],

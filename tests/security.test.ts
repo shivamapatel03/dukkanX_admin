@@ -21,16 +21,20 @@ import { checkRateLimit, resetRateLimit } from "@/server/auth/rate-limit";
 import * as schema from "@/server/db/schema";
 import { buildOpenApiSpec } from "@/server/openapi/spec";
 import { getOtpConfigStatus } from "@/server/integrations/otp";
+import { getEmailConfigStatus } from "@/server/integrations/email";
 import { normalizePhoneNumber } from "@/server/integrations/twilio";
 import { maskEmailAddress } from "@/lib/utils";
 import {
   adminBannerSchema,
   androidCreateOrderSchema,
   androidGoogleAuthSchema,
+  androidOwnerEmailVerifySchema,
   androidPublicSupportCreateSchema,
+  androidSendEmailOtpSchema,
   androidSendOtpSchema,
   androidSyncPushSchema,
   androidValidateCouponSchema,
+  androidVerifyEmailOtpSchema,
   androidVerifyOtpSchema,
 } from "@/server/validators/schemas";
 
@@ -546,5 +550,38 @@ describe("DukaanX Security & RBAC", () => {
       expect(parsed.data.stockLogs[0].adjustmentType).toBe("SALE");
       expect(parsed.data.customers[0].totalPurchasesInPaise).toBe(15000);
     }
+  });
+
+  it("validates Email OTP login and owner email verification schemas cleanly", () => {
+    expect(getEmailConfigStatus().from).toBeTruthy();
+
+    const sendReq = androidSendEmailOtpSchema.safeParse({
+      email: "  OWNER@SHOP.IN ",
+      isResend: false,
+    });
+    expect(sendReq.success).toBe(true);
+    if (sendReq.success) {
+      expect(sendReq.data.email).toBe("OWNER@SHOP.IN");
+      expect(sendReq.data.purpose).toBe("owner_email_auth");
+    }
+
+    expect(
+      androidSendEmailOtpSchema.safeParse({ email: "not-an-email" }).success
+    ).toBe(false);
+
+    expect(
+      androidVerifyEmailOtpSchema.safeParse({
+        email: "owner@shop.in",
+        otp: "123456",
+        device: null,
+      }).success
+    ).toBe(true);
+
+    expect(
+      androidOwnerEmailVerifySchema.safeParse({
+        email: "owner@shop.in",
+        otp: "123456",
+      }).success
+    ).toBe(true);
   });
 });

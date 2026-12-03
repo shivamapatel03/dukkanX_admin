@@ -10,13 +10,14 @@ import {
   ownerSessions,
 } from "@/server/db/schema";
 import {
+  generateNumericOtp,
   generateRandomToken,
   sha256,
   signOwnerAccessToken,
 } from "@/server/auth/crypto";
 import { checkRateLimit } from "@/server/auth/rate-limit";
 import { ApiError } from "@/server/auth/guards";
-import { maskMobile } from "@/lib/utils";
+import { maskEmailAddress, maskMobile } from "@/lib/utils";
 import {
   normalizePhoneNumber,
   sendTwilioVerificationSms,
@@ -24,6 +25,7 @@ import {
 } from "@/server/integrations/twilio";
 import { verifyGoogleIdToken } from "@/server/integrations/google";
 import { recordOwnerActivityEvent } from "./audit";
+import { sendOwnerOtpEmail, sendOwnerWelcomeEmail } from "./owner-email.service";
 import {
   getAuthoritativeOwnerSubscription,
   grantInitialTrialIfEligible,
@@ -159,6 +161,15 @@ async function finalizeOwnerAuthSession(params: {
     description: `Authenticated via ${params.authChannelLabel}${deviceRow ? ` on ${deviceRow.deviceModel}` : ""}`,
     ipAddress: params.ipAddress,
   });
+
+  if (isNewOwner && owner.email) {
+    void sendOwnerWelcomeEmail({
+      to: owner.email,
+      ownerName: owner.fullName || "Shop Owner",
+      ownerCode: owner.ownerCode,
+      ownerId: owner.id,
+    });
+  }
 
   const [shop] = await db
     .select()
@@ -767,5 +778,364 @@ export async function refreshOwnerAuthSession(refreshToken: string) {
     refreshToken: newRefreshToken,
     tokenType: "Bearer",
     expiresInSeconds: 3600,
+  };
+}
+
+export async function sendOwnerEmailOtp(params: {
+  email: string;
+  purpose?: "owner_email_auth" | "owner_email_verify";
+  isResend?: boolean;
+  ipAddress: string;
+  ownerId?: string | null;
+}) {
+  const normalizedEmail = params.email.toLowerCase().trim();
+  const purpose = params.purpose ?? "owner_email_auth";
+
+  const emailLimit = checkRateLimit(
+    `otp:email:${normalizedEmail}`,
+    6,
+    10 * 60 * 1000,
+  );
+  if (!emailLimit.allowed) {
+    throw new ApiError(
+      429,
+      "OTP_RATE_LIMITED",
+      `Too many OTP requests for this email. Try again in ${emailLimit.retryAfterSeconds}s.`,
+    );
+  }
+
+  const ipLimit = checkRateLimit(
+    `otp:ip:${params.ipAddress}`,
+    20,
+    10 * 60 * 1000,
+  );
+  if (!ipLimit.allowed) {
+    throw new ApiError(
+      429,
+      "IP_RATE_LIMITED",
+      `Too many requests from this IP. Try again in ${ipLimit.retryAfterSeconds}s.`,
+    );
+  }
+
+  const db = getDb();
+  const [latestOtp] = await db
+    .select()
+    .from(otpVerifications)
+    .where(
+      and(
+        eq(otpVerifications.channel, "email"),
+        eq(otpVerifications.email, normalizedEmail),
+        eq(otpVerifications.purpose, purpose),
+        isNull(otpVerifications.verifiedAt),
+      ),
+    )
+    .orderBy(desc(otpVerifications.createdAt))
+    .limit(1);
+
+  if (latestOtp) {
+    const elapsedMs = Date.now() - latestOtp.createdAt.getTime();
+    if (elapsedMs < 30_000) {
+      const waitSeconds = Math.ceil((30_000 - elapsedMs) / 1000);
+      throw new ApiError(
+        429,
+        "OTP_RESEND_COOLDOWN",
+        `Please wait ${waitSeconds}s before requesting another Email OTP.`,
+      );
+    }
+  }
+
+  const otp = generateNumericOtp(6);
+  const otpHash = sha256(`email:${purpose}:${normalizedEmail}:${otp}`);
+  const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+  const [record] = await db
+    .insert(otpVerifications)
+    .values({
+      channel: "email",
+      countryCode: "+91",
+      mobileNumber: null,
+      fullMobile: null,
+      email: normalizedEmail,
+      otpHash,
+      purpose,
+      attempts: 0,
+      maxAttempts: 5,
+      resendCount: params.isResend && latestOtp ? latestOtp.resendCount + 1 : 0,
+      expiresAt,
+      ipAddress: params.ipAddress,
+    })
+    .returning();
+
+  let mailResult: { sent: boolean; provider: string; messageId?: string };
+  try {
+    mailResult = await sendOwnerOtpEmail({
+      to: normalizedEmail,
+      otp,
+      purpose,
+      ownerId: params.ownerId ?? null,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Failed to send Email OTP";
+    throw new ApiError(
+      502,
+      "EMAIL_DELIVERY_FAILED",
+      `Could not deliver OTP email: ${msg}`,
+    );
+  }
+
+  if (!mailResult.sent) {
+    throw new ApiError(
+      502,
+      "EMAIL_DELIVERY_FAILED",
+      "SMTP service is not configured to send OTP email.",
+    );
+  }
+
+  return {
+    verificationId: record.id,
+    channel: "email" as const,
+    email: normalizedEmail,
+    maskedEmail: maskEmailAddress(normalizedEmail),
+    expiresInSeconds: 300,
+    resendAvailableInSeconds: 30,
+    provider: mailResult.provider,
+  };
+}
+
+async function assertValidEmailOtp(params: {
+  email: string;
+  otp: string;
+  purpose: "owner_email_auth" | "owner_email_verify";
+}) {
+  const normalizedEmail = params.email.toLowerCase().trim();
+  const db = getDb();
+  const now = new Date();
+
+  const [otpRecord] = await db
+    .select()
+    .from(otpVerifications)
+    .where(
+      and(
+        eq(otpVerifications.channel, "email"),
+        eq(otpVerifications.email, normalizedEmail),
+        eq(otpVerifications.purpose, params.purpose),
+        isNull(otpVerifications.verifiedAt),
+      ),
+    )
+    .orderBy(desc(otpVerifications.createdAt))
+    .limit(1);
+
+  if (!otpRecord) {
+    throw new ApiError(
+      400,
+      "OTP_NOT_FOUND",
+      "No pending Email OTP found. Please request a new code.",
+    );
+  }
+
+  if (otpRecord.expiresAt.getTime() <= now.getTime()) {
+    throw new ApiError(
+      400,
+      "OTP_EXPIRED",
+      "Email OTP has expired. Please request a new code.",
+    );
+  }
+
+  if (otpRecord.attempts >= otpRecord.maxAttempts) {
+    throw new ApiError(
+      429,
+      "OTP_MAX_ATTEMPTS",
+      "Maximum Email OTP verification attempts exceeded. Please request a new code.",
+    );
+  }
+
+  const submittedHash = sha256(
+    `email:${params.purpose}:${normalizedEmail}:${params.otp.trim()}`,
+  );
+  const match = crypto.timingSafeEqual(
+    Buffer.from(submittedHash, "utf8"),
+    Buffer.from(otpRecord.otpHash, "utf8"),
+  );
+
+  if (!match) {
+    await db
+      .update(otpVerifications)
+      .set({ attempts: otpRecord.attempts + 1 })
+      .where(eq(otpVerifications.id, otpRecord.id));
+
+    const remaining = Math.max(0, otpRecord.maxAttempts - (otpRecord.attempts + 1));
+    throw new ApiError(
+      400,
+      "INVALID_OTP",
+      `Invalid Email OTP code. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`,
+    );
+  }
+
+  await db
+    .update(otpVerifications)
+    .set({ verifiedAt: now })
+    .where(eq(otpVerifications.id, otpRecord.id));
+
+  return { normalizedEmail, now };
+}
+
+export async function verifyOwnerEmailOtpAndCreateSession(params: {
+  email: string;
+  otp: string;
+  ownerName?: string;
+  device?: DevicePayload | null;
+  ipAddress: string;
+}) {
+  const { normalizedEmail, now } = await assertValidEmailOtp({
+    email: params.email,
+    otp: params.otp,
+    purpose: "owner_email_auth",
+  });
+
+  const db = getDb();
+
+  let [owner] = await db
+    .select()
+    .from(shopOwners)
+    .where(eq(shopOwners.email, normalizedEmail))
+    .limit(1);
+
+  let isNewOwner = false;
+
+  if (owner && owner.deletedAt) {
+    throw new ApiError(
+      403,
+      "ACCOUNT_DELETED",
+      "This owner account was deleted. Contact support.",
+    );
+  }
+
+  if (!owner) {
+    isNewOwner = true;
+    const defaultName =
+      params.ownerName?.trim() ||
+      normalizedEmail.split("@")[0].replace(/[._-]+/g, " ").trim() ||
+      "Shop Owner";
+
+    const [created] = await db
+      .insert(shopOwners)
+      .values({
+        ownerCode: generateOwnerCode(),
+        fullName: defaultName,
+        countryCode: "+91",
+        mobileNumber: null,
+        fullMobile: null,
+        email: normalizedEmail,
+        emailVerified: true,
+        googleSub: null,
+        accountStatus: "active",
+        verificationStatus: "verified",
+        lastLoginAt: now,
+        lastActiveAt: now,
+        registeredAt: now,
+      })
+      .returning();
+    owner = created;
+
+    await grantInitialTrialIfEligible(owner.id);
+
+    await recordOwnerActivityEvent({
+      ownerId: owner.id,
+      eventType: "owner_registered",
+      description: `New shop owner registered via Email OTP (${normalizedEmail})`,
+      ipAddress: params.ipAddress,
+    });
+  } else {
+    if (owner.accountStatus === "deactivated") {
+      throw new ApiError(
+        403,
+        "ACCOUNT_DEACTIVATED",
+        "Account has been deactivated.",
+      );
+    }
+    const [updated] = await db
+      .update(shopOwners)
+      .set({
+        emailVerified: true,
+        verificationStatus: "verified",
+        lastLoginAt: now,
+        lastActiveAt: now,
+        ...(params.ownerName &&
+        (!owner.fullName || owner.fullName.startsWith("Shop Owner"))
+          ? { fullName: params.ownerName.trim() }
+          : {}),
+        updatedAt: now,
+      })
+      .where(eq(shopOwners.id, owner.id))
+      .returning();
+    owner = updated;
+  }
+
+  return finalizeOwnerAuthSession({
+    owner,
+    isNewOwner,
+    device: params.device,
+    authChannelLabel: "Email OTP",
+    ipAddress: params.ipAddress,
+    now,
+  });
+}
+
+export async function verifyOwnerEmailForAccount(params: {
+  ownerId: string;
+  email: string;
+  otp: string;
+  ipAddress: string;
+}) {
+  const { normalizedEmail, now } = await assertValidEmailOtp({
+    email: params.email,
+    otp: params.otp,
+    purpose: "owner_email_verify",
+  });
+
+  const db = getDb();
+
+  const [conflict] = await db
+    .select({ id: shopOwners.id })
+    .from(shopOwners)
+    .where(eq(shopOwners.email, normalizedEmail))
+    .limit(1);
+
+  if (conflict && conflict.id !== params.ownerId) {
+    throw new ApiError(
+      409,
+      "EMAIL_IN_USE",
+      "This email address is already linked to another DukaanX owner account.",
+    );
+  }
+
+  const [updated] = await db
+    .update(shopOwners)
+    .set({
+      email: normalizedEmail,
+      emailVerified: true,
+      verificationStatus: "verified",
+      lastActiveAt: now,
+      updatedAt: now,
+    })
+    .where(eq(shopOwners.id, params.ownerId))
+    .returning();
+
+  if (!updated) {
+    throw new ApiError(404, "OWNER_NOT_FOUND", "Owner account not found");
+  }
+
+  await recordOwnerActivityEvent({
+    ownerId: updated.id,
+    eventType: "email_verified",
+    description: `Verified owner email address (${normalizedEmail})`,
+    ipAddress: params.ipAddress,
+  });
+
+  return {
+    ownerId: updated.id,
+    email: updated.email,
+    emailVerified: updated.emailVerified,
+    verificationStatus: updated.verificationStatus,
   };
 }

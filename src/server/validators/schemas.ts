@@ -262,6 +262,27 @@ export const androidGoogleAuthSchema = z.object({
   device: androidDevicePayloadSchema,
 });
 
+export const androidSendEmailOtpSchema = z.object({
+  email: z.string().trim().email("Valid email address required").max(255),
+  purpose: z
+    .enum(["owner_email_auth", "owner_email_verify"])
+    .optional()
+    .default("owner_email_auth"),
+  isResend: z.boolean().optional().default(false),
+});
+
+export const androidVerifyEmailOtpSchema = z.object({
+  email: z.string().trim().email("Valid email address required").max(255),
+  otp: z.string().regex(/^\d{4,8}$/, "Valid OTP code required"),
+  ownerName: z.string().max(160).optional(),
+  device: androidDevicePayloadSchema,
+});
+
+export const androidOwnerEmailVerifySchema = z.object({
+  email: z.string().trim().email("Valid email address required").max(255),
+  otp: z.string().regex(/^\d{4,8}$/, "Valid OTP code required"),
+});
+
 export const androidLinkPhoneSchema = z.object({
   countryCode: z.string().max(10).optional().default("+91"),
   mobileNumber: z.string().min(6, "Valid mobile number required").max(24),

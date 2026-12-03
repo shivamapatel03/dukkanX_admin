@@ -35,6 +35,7 @@ export async function GET(request: Request) {
       fullMobile: owner.fullMobile,
       email: owner.email,
       emailVerified: owner.emailVerified,
+      googleLinked: Boolean(owner.googleSub),
       accountStatus: owner.accountStatus,
       verificationStatus: owner.verificationStatus,
       registeredAt: owner.registeredAt.toISOString(),
@@ -52,6 +53,9 @@ export async function GET(request: Request) {
             upiId: primaryShop.upiId,
             shopTimings: primaryShop.shopTimings,
             shopTagline: primaryShop.shopTagline,
+            currencySymbol: primaryShop.currencySymbol,
+            isGstEnabled: primaryShop.isGstEnabled,
+            isGstInclusive: primaryShop.isGstInclusive,
           }
         : null,
     });
@@ -101,6 +105,7 @@ export async function PATCH(request: Request) {
       fullMobile: updated.fullMobile,
       email: updated.email,
       emailVerified: updated.emailVerified,
+      googleLinked: Boolean(updated.googleSub),
       accountStatus: updated.accountStatus,
       verificationStatus: updated.verificationStatus,
       registeredAt: updated.registeredAt.toISOString(),

@@ -149,7 +149,9 @@ export default function BannersPage() {
   const [subtitle, setSubtitle] = useState("");
   const [badgeText, setBadgeText] = useState("LIMITED OFFER");
   const [imageUrl, setImageUrl] = useState("");
-  const [ctaText, setCtaText] = useState("Explore");
+  const [ctaText, setCtaText] = useState("");
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
   const [actionType, setActionType] = useState<BannerItem["actionType"]>("external_url");
   const [targetScreen, setTargetScreen] = useState<BannerItem["targetScreen"]>("subscription");
   const [actionUrl, setActionUrl] = useState("");
@@ -210,7 +212,7 @@ export default function BannersPage() {
     setSubtitle("");
     setBadgeText("LIMITED OFFER");
     setImageUrl("");
-    setCtaText("Explore");
+    setCtaText("");
     setActionType("external_url");
     setTargetScreen("subscription");
     setActionUrl("");
@@ -422,6 +424,25 @@ export default function BannersPage() {
   }
 
   const liveCount = items.filter((b) => b.effectiveStatus === "active").length;
+  const activeHomeSlides = items
+    .filter(
+      (b) =>
+        b.effectiveStatus === "active" &&
+        (b.placement === "home_dashboard" || b.placement === "all")
+    )
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const safeSlideIndex =
+    activeHomeSlides.length > 0 ? activeSlideIndex % activeHomeSlides.length : 0;
+
+  useEffect(() => {
+    if (activeHomeSlides.length <= 1 || carouselPaused) return;
+    const timer = window.setInterval(() => {
+      setActiveSlideIndex((prev) => (prev + 1) % activeHomeSlides.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [activeHomeSlides.length, carouselPaused]);
+
   const totalImpressions = items.reduce((acc, b) => acc + b.impressionCount, 0);
   const totalClicks = items.reduce((acc, b) => acc + b.clickCount, 0);
   const ctr = totalImpressions > 0 ? ((totalClicks / totalImpressions) * 100).toFixed(1) : "0.0";
@@ -528,7 +549,10 @@ export default function BannersPage() {
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => setBannerType("image_only")}
+              onClick={() => {
+                setBannerType("image_only");
+                if (ctaText === "Explore") setCtaText("");
+              }}
               className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
                 bannerType === "image_only"
                   ? "border-[var(--dx-lime-text)] bg-[var(--dx-card-secondary)]"
@@ -537,16 +561,19 @@ export default function BannersPage() {
             >
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--dx-text-primary)]">
                 <ImageIcon className="h-4 w-4 text-[var(--dx-lime-text)]" />
-                <span>Image Banner</span>
+                <span>Image Slide</span>
               </div>
               <p className="mt-1 text-[10px] text-[var(--dx-text-secondary)]">
-                Pure full-bleed poster image (no headings clutter)
+                Minimal upload/URL banner slide with website click redirect
               </p>
             </button>
 
             <button
               type="button"
-              onClick={() => setBannerType("text_card")}
+              onClick={() => {
+                setBannerType("text_card");
+                if (!ctaText.trim()) setCtaText("Explore");
+              }}
               className={`rounded-xl border p-3 text-left transition-colors cursor-pointer ${
                 bannerType === "text_card"
                   ? "border-[var(--dx-lime-text)] bg-[var(--dx-card-secondary)]"
@@ -570,15 +597,15 @@ export default function BannersPage() {
                 <Smartphone className="h-3 w-3 text-[var(--dx-lime-text)]" />
                 Live Android Preview ({bannerType === "image_only" ? "Image Only" : "Text & Headings"})
               </span>
-              <span className="font-mono text-[var(--dx-text-muted)]">#{sortOrder || "1"}</span>
+              <span className="font-mono text-[var(--dx-text-muted)]">Slide #{sortOrder || "1"}</span>
             </div>
 
             {bannerType === "image_only" ? (
               <div
-                className="overflow-hidden rounded-xl border bg-[var(--dx-card-secondary)]"
+                className="overflow-hidden rounded-2xl border bg-[var(--dx-card-secondary)]"
                 style={{ borderColor: accentColor }}
               >
-                <div className="relative aspect-[16/7] w-full flex items-center justify-center overflow-hidden">
+                <div className="relative h-[116px] w-full flex items-center justify-center overflow-hidden">
                   {imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -1127,22 +1154,182 @@ export default function BannersPage() {
 
             <Button type="submit" className="w-full" disabled={saving}>
               {saving
-                ? "Saving Banner..."
+                ? "Saving Slide..."
                 : editingId
-                  ? "Save Banner Changes"
+                  ? "Save Slide Changes"
                   : bannerType === "image_only"
-                    ? "Publish Image Banner"
-                    : "Publish Text & Headings Banner"}
+                    ? "Publish Image Slide"
+                    : "Publish Text & Headings Slide"}
             </Button>
           </form>
         </Card>
 
-        {/* Right: Published Dashboard Banners Manager */}
+        {/* Right: Live Minimal Slides Carousel Preview & Manager */}
         <Card className="lg:col-span-7 space-y-4">
+          {/* LIVE MINIMAL SLIDES PREVIEW (NO SIDE ARROWS, DOTS ONLY) */}
+          <div
+            className="rounded-xl border border-[var(--dx-border)] bg-[var(--dx-bg-primary)] p-3 space-y-2.5"
+            onMouseEnter={() => setCarouselPaused(true)}
+            onMouseLeave={() => setCarouselPaused(false)}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-[var(--dx-text-primary)] flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 text-[var(--dx-lime-text)]" />
+                  <span>Live App Slides Preview (Minimal Card · No Side Arrows)</span>
+                </div>
+                <p className="text-[10px] text-[var(--dx-text-secondary)]">
+                  Active slides auto-rotate in order below Quick Actions on Android. Click dots below to test slides.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => resetForm(items.length + 1)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Slide</span>
+              </Button>
+            </div>
+
+            {activeHomeSlides.length === 0 ? (
+              <div className="h-[112px] rounded-2xl border border-dashed border-[var(--dx-border)] bg-[var(--dx-card-secondary)] flex items-center justify-center text-xs text-[var(--dx-text-secondary)]">
+                No active Home Dashboard slides yet — publish or activate 1+ banners on the left.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {(() => {
+                  const slide = activeHomeSlides[safeSlideIndex];
+                  if (!slide) return null;
+                  return (
+                    <div className="mx-auto max-w-md space-y-1.5">
+                      {slide.bannerType === "image_only" && slide.imageUrl ? (
+                        <div
+                          className="relative h-[116px] w-full overflow-hidden rounded-2xl border bg-[var(--dx-card-secondary)]"
+                          style={{ borderColor: slide.accentColor || "#E4E4E7" }}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={slide.imageUrl}
+                            alt={slide.title || "Banner slide"}
+                            className="h-full w-full object-cover"
+                          />
+                          {slide.actionType !== "none" && slide.ctaText?.trim() && (
+                            <span
+                              className="absolute bottom-2 right-2.5 rounded-lg px-2.5 py-1 text-[10px] font-semibold"
+                              style={{
+                                backgroundColor: slide.ctaBgColor || "#252525",
+                                color: slide.ctaTextColor || "#FFFFFF",
+                              }}
+                            >
+                              {slide.ctaText}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          className="h-[116px] w-full rounded-2xl border px-4 py-3 flex flex-col justify-between overflow-hidden"
+                          style={{
+                            backgroundColor: slide.backgroundColor || "#151515",
+                            borderColor: slide.accentColor || "#A3F45B",
+                            textAlign: slide.textAlign || "left",
+                          }}
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            {slide.badgeText?.trim() && (
+                              <span
+                                className="inline-block rounded px-1.5 py-0.5 text-[9px] font-bold uppercase"
+                                style={{
+                                  backgroundColor: slide.accentColor || "#A3F45B",
+                                  color: slide.ctaTextColor || "#050900",
+                                }}
+                              >
+                                {slide.badgeText}
+                              </span>
+                            )}
+                            <div
+                              className="text-xs font-bold truncate"
+                              style={{ color: slide.titleColor || "#FFFFFF" }}
+                            >
+                              {slide.title}
+                            </div>
+                            {slide.subtitle && (
+                              <div
+                                className="text-[11px] line-clamp-1 opacity-90"
+                                style={{ color: slide.subtitleColor || "#A5A5A5" }}
+                              >
+                                {slide.subtitle}
+                              </div>
+                            )}
+                          </div>
+                          {slide.actionType !== "none" && slide.ctaText?.trim() && (
+                            <div
+                              className={`flex ${
+                                slide.textAlign === "center"
+                                  ? "justify-center"
+                                  : slide.textAlign === "right"
+                                    ? "justify-end"
+                                    : "justify-start"
+                              }`}
+                            >
+                              <span
+                                className="rounded-lg px-2.5 py-1 text-[10px] font-semibold"
+                                style={{
+                                  backgroundColor: slide.ctaBgColor || "#A3F45B",
+                                  color: slide.ctaTextColor || "#050900",
+                                }}
+                              >
+                                {slide.ctaText}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between text-[10px] text-[var(--dx-text-secondary)] px-1">
+                        <span>
+                          Slide {safeSlideIndex + 1} of {activeHomeSlides.length} (Order #{slide.sortOrder})
+                        </span>
+                        <span className="truncate max-w-[230px] text-[var(--dx-lime-text)]">
+                          {slide.actionType === "external_url" && slide.actionUrl
+                            ? `Tap → ${slide.actionUrl}`
+                            : slide.actionType === "coupon" && slide.couponCode
+                              ? `Tap → Coupon ${slide.couponCode}`
+                              : slide.actionType === "screen"
+                                ? `Tap → ${slide.targetScreen}`
+                                : "Tap → Display only"}
+                        </span>
+                      </div>
+
+                      {activeHomeSlides.length > 1 && (
+                        <div className="flex items-center justify-center gap-1.5 pt-0.5">
+                          {activeHomeSlides.map((dotSlide, idx) => (
+                            <button
+                              key={dotSlide.id}
+                              type="button"
+                              aria-label={`Preview slide ${idx + 1}`}
+                              onClick={() => setActiveSlideIndex(idx)}
+                              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                idx === safeSlideIndex
+                                  ? "w-4 bg-[var(--dx-lime-text)]"
+                                  : "w-1.5 bg-[var(--dx-border-hover)]"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div>
               <h2 className="text-sm font-semibold text-[var(--dx-text-primary)]">
-                App Banner Carousel &amp; Analytics
+                App Banner Slides &amp; Analytics
               </h2>
               <p className="text-[11px] text-[var(--dx-text-secondary)]">
                 Android endpoint: <code className="font-mono text-[var(--dx-lime-text)]">GET /api/v1/banners</code>
@@ -1213,7 +1400,7 @@ export default function BannersPage() {
                           className="absolute top-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold"
                           style={{ backgroundColor: b.accentColor, color: b.ctaTextColor || "#050900" }}
                         >
-                          #{b.sortOrder}
+                          Slide #{b.sortOrder}
                         </span>
                       </div>
                     ) : (

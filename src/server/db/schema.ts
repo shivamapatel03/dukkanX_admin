@@ -343,9 +343,13 @@ export const shops = pgTable(
     gstin: varchar("gstin", { length: 24 }),
     contactNumber: varchar("contact_number", { length: 30 }),
     upiId: varchar("upi_id", { length: 120 }),
-    shopTimings: varchar("shop_timings", { length: 120 }).notNull().default("9:00 AM - 9:00 PM"),
+    shopTimings: varchar("shop_timings", { length: 120 })
+      .notNull()
+      .default("9:00 AM - 9:00 PM"),
     shopTagline: varchar("shop_tagline", { length: 240 }).notNull().default(""),
-    currencySymbol: varchar("currency_symbol", { length: 12 }).notNull().default("₹"),
+    currencySymbol: varchar("currency_symbol", { length: 12 })
+      .notNull()
+      .default("₹"),
     isGstEnabled: boolean("is_gst_enabled").notNull().default(false),
     isGstInclusive: boolean("is_gst_inclusive").notNull().default(false),
     isPrimary: boolean("is_primary").notNull().default(true),
@@ -1061,22 +1065,35 @@ export const shopProducts = pgTable(
     barcode: varchar("barcode", { length: 120 }).notNull().default(""),
     category: varchar("category", { length: 100 }).notNull().default("General"),
     unit: varchar("unit", { length: 32 }).notNull().default("pcs"),
-    purchasePriceInPaise: integer("purchase_price_in_paise").notNull().default(0),
+    purchasePriceInPaise: integer("purchase_price_in_paise")
+      .notNull()
+      .default(0),
     sellingPriceInPaise: integer("selling_price_in_paise").notNull().default(0),
     mrpInPaise: integer("mrp_in_paise").notNull().default(0),
     gstPercent: doublePrecision("gst_percent").notNull().default(0),
     stockQuantity: doublePrecision("stock_quantity").notNull().default(0),
-    lowStockThreshold: doublePrecision("low_stock_threshold").notNull().default(5),
+    lowStockThreshold: doublePrecision("low_stock_threshold")
+      .notNull()
+      .default(5),
     isActive: boolean("is_active").notNull().default(true),
-    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("shop_products_owner_client_idx").on(table.ownerId, table.clientProductId),
+    uniqueIndex("shop_products_owner_client_idx").on(
+      table.ownerId,
+      table.clientProductId,
+    ),
     index("shop_products_owner_updated_idx").on(table.ownerId, table.updatedAt),
-  ]
+  ],
 );
 
 export const shopCustomers = pgTable(
@@ -1090,19 +1107,35 @@ export const shopCustomers = pgTable(
     fullName: varchar("full_name", { length: 160 }).notNull(),
     phoneNumber: varchar("phone_number", { length: 30 }).notNull().default(""),
     address: text("address").notNull().default(""),
-    totalPurchasesInPaise: integer("total_purchases_in_paise").notNull().default(0),
-    udhaarBalanceInPaise: integer("udhaar_balance_in_paise").notNull().default(0),
+    totalPurchasesInPaise: integer("total_purchases_in_paise")
+      .notNull()
+      .default(0),
+    udhaarBalanceInPaise: integer("udhaar_balance_in_paise")
+      .notNull()
+      .default(0),
     creditLimitInPaise: integer("credit_limit_in_paise").notNull().default(0),
     notes: text("notes").notNull().default(""),
-    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("shop_customers_owner_client_idx").on(table.ownerId, table.clientCustomerId),
-    index("shop_customers_owner_updated_idx").on(table.ownerId, table.updatedAt),
-  ]
+    uniqueIndex("shop_customers_owner_client_idx").on(
+      table.ownerId,
+      table.clientCustomerId,
+    ),
+    index("shop_customers_owner_updated_idx").on(
+      table.ownerId,
+      table.updatedAt,
+    ),
+  ],
 );
 
 export const shopBills = pgTable(
@@ -1115,15 +1148,21 @@ export const shopBills = pgTable(
     clientBillId: varchar("client_bill_id", { length: 128 }).notNull(),
     billNumber: varchar("bill_number", { length: 64 }).notNull(),
     clientCustomerId: varchar("client_customer_id", { length: 128 }),
-    customerName: varchar("customer_name", { length: 160 }).notNull().default("Walk-in Customer"),
-    customerPhone: varchar("customer_phone", { length: 30 }).notNull().default(""),
+    customerName: varchar("customer_name", { length: 160 })
+      .notNull()
+      .default("Walk-in Customer"),
+    customerPhone: varchar("customer_phone", { length: 30 })
+      .notNull()
+      .default(""),
     subtotalInPaise: integer("subtotal_in_paise").notNull().default(0),
     discountInPaise: integer("discount_in_paise").notNull().default(0),
     gstInPaise: integer("gst_in_paise").notNull().default(0),
     totalInPaise: integer("total_in_paise").notNull().default(0),
     paidAmountInPaise: integer("paid_amount_in_paise").notNull().default(0),
     udhaarAmountInPaise: integer("udhaar_amount_in_paise").notNull().default(0),
-    paymentMode: varchar("payment_mode", { length: 32 }).notNull().default("cash"),
+    paymentMode: varchar("payment_mode", { length: 32 })
+      .notNull()
+      .default("cash"),
     status: varchar("status", { length: 32 }).notNull().default("paid"),
     items: jsonb("items")
       .$type<
@@ -1140,16 +1179,27 @@ export const shopBills = pgTable(
       >()
       .notNull()
       .default([]),
-    billedAt: timestamp("billed_at", { withTimezone: true }).defaultNow().notNull(),
-    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    billedAt: timestamp("billed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("shop_bills_owner_client_idx").on(table.ownerId, table.clientBillId),
+    uniqueIndex("shop_bills_owner_client_idx").on(
+      table.ownerId,
+      table.clientBillId,
+    ),
     index("shop_bills_owner_billed_idx").on(table.ownerId, table.billedAt),
-  ]
+  ],
 );
 
 export const shopUdhaarEntries = pgTable(
@@ -1164,18 +1214,31 @@ export const shopUdhaarEntries = pgTable(
     clientBillId: varchar("client_bill_id", { length: 128 }),
     entryType: varchar("entry_type", { length: 24 }).notNull(),
     amountInPaise: integer("amount_in_paise").notNull().default(0),
-    paymentMode: varchar("payment_mode", { length: 32 }).notNull().default("cash"),
+    paymentMode: varchar("payment_mode", { length: 32 })
+      .notNull()
+      .default("cash"),
     note: text("note").notNull().default(""),
-    recordedAt: timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull(),
-    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("shop_udhaar_owner_client_idx").on(table.ownerId, table.clientEntryId),
+    uniqueIndex("shop_udhaar_owner_client_idx").on(
+      table.ownerId,
+      table.clientEntryId,
+    ),
     index("shop_udhaar_owner_recorded_idx").on(table.ownerId, table.recordedAt),
-  ]
+  ],
 );
 
 export const shopCategories = pgTable(
@@ -1187,15 +1250,27 @@ export const shopCategories = pgTable(
       .references(() => shopOwners.id, { onDelete: "cascade" }),
     clientCategoryId: varchar("client_category_id", { length: 128 }).notNull(),
     name: varchar("name", { length: 100 }).notNull(),
-    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("shop_categories_owner_client_idx").on(table.ownerId, table.clientCategoryId),
-    index("shop_categories_owner_updated_idx").on(table.ownerId, table.updatedAt),
-  ]
+    uniqueIndex("shop_categories_owner_client_idx").on(
+      table.ownerId,
+      table.clientCategoryId,
+    ),
+    index("shop_categories_owner_updated_idx").on(
+      table.ownerId,
+      table.updatedAt,
+    ),
+  ],
 );
 
 export const shopStockLogs = pgTable(
@@ -1208,21 +1283,37 @@ export const shopStockLogs = pgTable(
     clientLogId: varchar("client_log_id", { length: 128 }).notNull(),
     clientProductId: varchar("client_product_id", { length: 128 }).notNull(),
     productName: varchar("product_name", { length: 200 }).notNull().default(""),
-    adjustmentType: varchar("adjustment_type", { length: 32 }).notNull().default("CORRECTION"),
+    adjustmentType: varchar("adjustment_type", { length: 32 })
+      .notNull()
+      .default("CORRECTION"),
     quantityChange: doublePrecision("quantity_change").notNull().default(0),
     previousStock: doublePrecision("previous_stock").notNull().default(0),
     newStock: doublePrecision("new_stock").notNull().default(0),
     note: text("note").notNull().default(""),
-    adjustedAt: timestamp("adjusted_at", { withTimezone: true }).defaultNow().notNull(),
-    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true }).defaultNow().notNull(),
+    adjustedAt: timestamp("adjusted_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    clientUpdatedAt: timestamp("client_updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    uniqueIndex("shop_stock_logs_owner_client_idx").on(table.ownerId, table.clientLogId),
-    index("shop_stock_logs_owner_adjusted_idx").on(table.ownerId, table.adjustedAt),
-  ]
+    uniqueIndex("shop_stock_logs_owner_client_idx").on(
+      table.ownerId,
+      table.clientLogId,
+    ),
+    index("shop_stock_logs_owner_adjusted_idx").on(
+      table.ownerId,
+      table.adjustedAt,
+    ),
+  ],
 );
 
 export const shopCloudSnapshots = pgTable("shop_cloud_snapshots", {
@@ -1231,7 +1322,10 @@ export const shopCloudSnapshots = pgTable("shop_cloud_snapshots", {
     .notNull()
     .references(() => shopOwners.id, { onDelete: "cascade" })
     .unique(),
-  appSettings: jsonb("app_settings").$type<Record<string, unknown>>().notNull().default({}),
+  appSettings: jsonb("app_settings")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
   deviceIdentifier: varchar("device_identifier", { length: 160 }),
   appVersion: varchar("app_version", { length: 40 }),
   syncedCategoryCount: integer("synced_category_count").notNull().default(0),
@@ -1240,9 +1334,15 @@ export const shopCloudSnapshots = pgTable("shop_cloud_snapshots", {
   syncedBillCount: integer("synced_bill_count").notNull().default(0),
   syncedUdhaarCount: integer("synced_udhaar_count").notNull().default(0),
   syncedStockLogCount: integer("synced_stock_log_count").notNull().default(0),
-  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }).defaultNow().notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
 });
 
 // ==========================================

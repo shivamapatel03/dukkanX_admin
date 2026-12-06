@@ -30,11 +30,23 @@ export async function POST(
     const baseDate = existing.expiryDate.getTime() > now.getTime() ? existing.expiryDate : now;
     const newExpiry = new Date(baseDate.getTime() + input.extendDays * 24 * 60 * 60 * 1000);
 
+    const isTrialExtension =
+      input.asTrial === true ||
+      (input.asTrial !== false &&
+        (existing.status === "free_trial" ||
+          (existing.status === "expired" && existing.amountInPaise === 0)));
+
+    const nextStatus = isTrialExtension
+      ? "free_trial"
+      : existing.status === "expired" || existing.status === "expiring_soon"
+        ? "active"
+        : existing.status;
+
     const [updated] = await db
       .update(subscriptions)
       .set({
         expiryDate: newExpiry,
-        status: existing.status === "expired" || existing.status === "expiring_soon" ? "active" : existing.status,
+        status: nextStatus,
         updatedAt: now,
       })
       .where(eq(subscriptions.id, id))
@@ -42,20 +54,25 @@ export async function POST(
 
     await recordOwnerActivityEvent({
       ownerId: existing.ownerId,
-      eventType: "subscription_extended",
-      description: `Subscription extended by ${input.extendDays} days until ${newExpiry.toISOString().slice(0, 10)}`,
-      metadata: { reason: input.reason ?? null },
+      eventType: isTrialExtension ? "trial_extended" : "subscription_extended",
+      description: `${isTrialExtension ? "Free trial" : "Subscription"} increased by ${input.extendDays} days until ${newExpiry.toISOString().slice(0, 10)}`,
+      metadata: { reason: input.reason ?? null, asTrial: isTrialExtension },
     });
 
     await recordAdminAuditLog({
       adminUserId: admin.id,
       actorEmail: admin.email,
-      actionType: "subscription_extended",
+      actionType: isTrialExtension ? "trial_extended" : "subscription_extended",
       targetType: "subscription",
       targetId: id,
       targetOwnerId: existing.ownerId,
-      summary: `Extended subscription ${id} by ${input.extendDays} days`,
-      details: { extendDays: input.extendDays, newExpiry: newExpiry.toISOString(), reason: input.reason },
+      summary: `${isTrialExtension ? "Increased trial" : "Extended subscription"} ${id} by ${input.extendDays} days`,
+      details: {
+        extendDays: input.extendDays,
+        asTrial: isTrialExtension,
+        newExpiry: newExpiry.toISOString(),
+        reason: input.reason,
+      },
       request,
     });
 

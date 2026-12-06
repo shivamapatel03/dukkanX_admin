@@ -150,7 +150,9 @@ interface OwnerDetailPayload {
     id: string;
     planId: string;
     planName: string;
+    status?: string;
     effectiveStatus: string;
+    amountInPaise?: number;
     startDate: string;
     expiryDate: string;
   } | null;
@@ -218,7 +220,7 @@ export default function OwnerDetailsPage() {
 
   const [subModal, setSubModal] = useState<"trial" | "assign" | "extend" | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState("");
-  const [extendDays, setExtendDays] = useState("30");
+  const [extendDays, setExtendDays] = useState("14");
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifTitle, setNotifTitle] = useState("");
@@ -308,9 +310,16 @@ export default function OwnerDetailsPage() {
     e.preventDefault();
     try {
       if (subModal === "extend" && detail?.currentSubscription) {
+        const isTrialRecord =
+          detail.currentSubscription.status === "free_trial" ||
+          detail.currentSubscription.amountInPaise === 0;
         await adminFetch(`/api/admin/subscriptions/${detail.currentSubscription.id}/extend`, {
           method: "POST",
-          body: JSON.stringify({ extendDays: Number(extendDays), reason: "Admin extension" }),
+          body: JSON.stringify({
+            extendDays: Number(extendDays),
+            asTrial: isTrialRecord,
+            reason: isTrialRecord ? "Admin increased trial days" : "Admin extension",
+          }),
         });
       } else {
         await adminFetch("/api/admin/subscriptions", {
@@ -570,11 +579,36 @@ export default function OwnerDetailsPage() {
               </dl>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {detail.currentSubscription && (
-                  <Button size="sm" variant="outline" onClick={() => setSubModal("extend")}>
-                    <CalendarPlus className="h-3 w-3" /> Extend
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setExtendDays(
+                        detail.currentSubscription?.status === "free_trial" ||
+                          detail.currentSubscription?.amountInPaise === 0
+                          ? "14"
+                          : "30"
+                      );
+                      setSubModal("extend");
+                    }}
+                  >
+                    <CalendarPlus className="h-3 w-3" />{" "}
+                    {detail.currentSubscription.status === "free_trial" ||
+                    detail.currentSubscription.amountInPaise === 0
+                      ? "Increase Trial"
+                      : "Extend"}
                   </Button>
                 )}
-                <Button size="sm" variant="outline" onClick={() => setSubModal("trial")}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const monthly = plans.find((p) => p.code === "monthly") ?? plans[0];
+                    if (monthly) setSelectedPlanId(monthly.id);
+                    setExtendDays("14");
+                    setSubModal("trial");
+                  }}
+                >
                   Grant Trial
                 </Button>
                 <Button size="sm" variant="primary" onClick={() => setSubModal("assign")}>

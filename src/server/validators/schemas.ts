@@ -106,6 +106,13 @@ export const adminUpdateSubscriptionSchema = z.object({
 export const adminExtendSubscriptionSchema = z.object({
   extendDays: z.number().int().min(1).max(3650),
   reason: z.string().max(500).optional(),
+  asTrial: z.boolean().optional(),
+});
+
+export const adminBulkExtendTrialsSchema = z.object({
+  extendDays: z.number().int().min(1).max(365),
+  includeExpiredTrials: z.boolean().default(false),
+  reason: z.string().max(500).optional(),
 });
 
 export const adminCancelSubscriptionSchema = z.object({

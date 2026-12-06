@@ -145,7 +145,7 @@ export async function POST(request: Request) {
 
     const durationDays =
       input.durationDays ??
-      (input.status === "free_trial" ? Math.max(7, plan.trialDays || 7) : plan.durationDays);
+      (input.status === "free_trial" ? (plan.trialDays > 0 ? plan.trialDays : 14) : plan.durationDays);
 
     let couponId: string | null = null;
     let discountInPaise = 0;

@@ -112,7 +112,7 @@ export async function getAuthoritativeOwnerSubscription(ownerId: string) {
       premiumAccessAllowed: false,
       localPosAllowed: true, // Offline-first rule: local POS/data is NEVER deleted or blocked
       renewalRequired: true,
-      bannerMessage: "No active subscription found. Subscribe to unlock premium DukaanX features. Your local shop data stays safe.",
+      bannerMessage: "No active subscription found. Buy Monthly Plan to unlock all DukaanX features. Your local shop data stays safe.",
       verifiedAt: now.toISOString(),
     };
   }
@@ -149,13 +149,17 @@ export async function getAuthoritativeOwnerSubscription(ownerId: string) {
   let bannerMessage: string | null = null;
   if (effectiveStatus === "expired") {
     bannerMessage =
-      "Your DukaanX subscription has expired. Renew now to restore premium services. All local products, bills, and customers remain safe.";
+      latestSub.subscription.amountInPaise === 0
+        ? "Your free trial has ended. Buy Monthly Plan to unlock all features. All local products, bills, and customers remain safe."
+        : "Your DukaanX subscription has expired. Buy Monthly Plan to unlock all features. All local products, bills, and customers remain safe.";
   } else if (effectiveStatus === "expiring_soon") {
-    bannerMessage = `Your ${latestSub.plan.name} expires in ${remaining} day${remaining === 1 ? "" : "s"}. Renew early to avoid interruption.`;
+    bannerMessage = `Your ${latestSub.plan.name} expires in ${remaining} day${remaining === 1 ? "" : "s"}. Buy Monthly Plan or renew early to avoid interruption.`;
+  } else if (effectiveStatus === "free_trial" && remaining <= 3) {
+    bannerMessage = `Your free trial ends in ${remaining} day${remaining === 1 ? "" : "s"}. Buy Monthly Plan to continue uninterrupted access.`;
   } else if (effectiveStatus === "payment_pending") {
     bannerMessage = "Payment confirmation is pending verification.";
   } else if (effectiveStatus === "cancelled") {
-    bannerMessage = "Your subscription was cancelled. Choose a plan to reactivate premium features.";
+    bannerMessage = "Your subscription was cancelled. Buy Monthly Plan to reactivate access.";
   }
 
   return {

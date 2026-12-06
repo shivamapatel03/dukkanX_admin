@@ -72,7 +72,12 @@ export default function SubscriptionsPage() {
 
   const [editPlan, setEditPlan] = useState<PlanItem | null>(null);
   const [planPriceRupees, setPlanPriceRupees] = useState("29");
-  const [planTrialDays, setPlanTrialDays] = useState("7");
+  const [planTrialDays, setPlanTrialDays] = useState("14");
+  const [defaultTrialInput, setDefaultTrialInput] = useState("14");
+  const [bulkExtendDays, setBulkExtendDays] = useState("7");
+  const [includeExpiredTrials, setIncludeExpiredTrials] = useState(false);
+  const [trialSaving, setTrialSaving] = useState(false);
+  const [trialNotice, setTrialNotice] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -95,6 +100,10 @@ export default function SubscriptionsPage() {
       setOverview(subRes.overview);
       setItems(subRes.items);
       setPlans(planRes.plans);
+      const monthly = planRes.plans.find((p) => p.code === "monthly") ?? planRes.plans[0];
+      if (monthly) {
+        setDefaultTrialInput(String(monthly.trialDays ?? 14));
+      }
       setOwners(ownerRes.items);
       if (ownerRes.items[0] && !newOwnerId) setNewOwnerId(ownerRes.items[0].id);
       if (planRes.plans[0] && !newPlanId) setNewPlanId(planRes.plans[0].id);
@@ -138,17 +147,77 @@ export default function SubscriptionsPage() {
     }
   }
 
-  async function extendSub(id: string) {
-    const days = window.prompt("Extend subscription by how many days?", "30");
+  async function extendSub(sub: SubscriptionItem) {
+    const isTrial = sub.status === "free_trial" || sub.amountInPaise === 0;
+    const days = window.prompt(
+      isTrial
+        ? `Increase trial days for ${sub.ownerName} by how many days?`
+        : `Extend subscription for ${sub.ownerName} by how many days?`,
+      isTrial ? "14" : "30"
+    );
     if (!days || Number.isNaN(Number(days))) return;
     try {
-      await adminFetch(`/api/admin/subscriptions/${id}/extend`, {
+      await adminFetch(`/api/admin/subscriptions/${sub.id}/extend`, {
         method: "POST",
-        body: JSON.stringify({ extendDays: Number(days), reason: "Manual extension" }),
+        body: JSON.stringify({
+          extendDays: Number(days),
+          asTrial: isTrial,
+          reason: isTrial ? "Admin increased trial days" : "Manual extension",
+        }),
       });
       await loadData();
     } catch (err) {
       setError(err instanceof ClientApiError ? err.message : "Failed to extend subscription");
+    }
+  }
+
+  async function saveDefaultTrialDays(e: React.FormEvent) {
+    e.preventDefault();
+    const monthly = plans.find((p) => p.code === "monthly") ?? plans[0];
+    if (!monthly) return;
+    setTrialSaving(true);
+    setError(null);
+    setTrialNotice(null);
+    try {
+      const days = Math.max(0, Math.min(365, Math.round(Number(defaultTrialInput) || 0)));
+      await adminFetch(`/api/admin/plans/${monthly.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ trialDays: days }),
+      });
+      setTrialNotice(`Default registration trial updated to ${days} days on ${monthly.name}.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ClientApiError ? err.message : "Failed to update default trial days");
+    } finally {
+      setTrialSaving(false);
+    }
+  }
+
+  async function handleBulkExtendTrials(e: React.FormEvent) {
+    e.preventDefault();
+    const days = Math.round(Number(bulkExtendDays) || 0);
+    if (days < 1) return;
+    setTrialSaving(true);
+    setError(null);
+    setTrialNotice(null);
+    try {
+      const res = await adminFetch<{ updatedCount: number; extendDays: number }>(
+        "/api/admin/subscriptions/extend-trials",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            extendDays: days,
+            includeExpiredTrials,
+            reason: "Admin panel bulk trial extension",
+          }),
+        }
+      );
+      setTrialNotice(`Increased ${res.updatedCount} trial subscription(s) by +${res.extendDays} days.`);
+      await loadData();
+    } catch (err) {
+      setError(err instanceof ClientApiError ? err.message : "Failed to increase existing trial days");
+    } finally {
+      setTrialSaving(false);
     }
   }
 
@@ -216,6 +285,11 @@ export default function SubscriptionsPage() {
       />
 
       {error && <ErrorBanner message={error} />}
+      {trialNotice && (
+        <div className="rounded-lg border border-[var(--dx-lime-border)] bg-[var(--dx-card-secondary)] px-3.5 py-2.5 text-xs font-medium text-[var(--dx-lime-text)]">
+          {trialNotice}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
         <StatCard label="Total" value={overview.total} />
@@ -226,6 +300,63 @@ export default function SubscriptionsPage() {
         <StatCard label="Exp. 7 Days" value={overview.expiring7Days} accent="yellow" />
         <StatCard label="Exp. 30 Days" value={overview.expiring30Days} />
       </div>
+
+      {/* Free Trial Configuration Card */}
+      <Card>
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <form onSubmit={saveDefaultTrialDays} className="flex flex-wrap items-end gap-2.5">
+            <div>
+              <div className="text-xs font-semibold text-[var(--dx-text-primary)] mb-1">
+                Default Free Trial Days (New Signups)
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={defaultTrialInput}
+                  onChange={(e) => setDefaultTrialInput(e.target.value)}
+                  className="w-28"
+                />
+                <Button type="submit" size="sm" disabled={trialSaving}>
+                  Save Trial Days
+                </Button>
+              </div>
+            </div>
+          </form>
+
+          <form onSubmit={handleBulkExtendTrials} className="flex flex-wrap items-end gap-2.5">
+            <div>
+              <div className="text-xs font-semibold text-[var(--dx-text-primary)] mb-1">
+                Increase Existing Free Trial Days (+Days)
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={bulkExtendDays}
+                  onChange={(e) => setBulkExtendDays(e.target.value)}
+                  className="w-24"
+                />
+                <label className="flex items-center gap-1.5 text-xs text-[var(--dx-text-secondary)] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeExpiredTrials}
+                    onChange={(e) => setIncludeExpiredTrials(e.target.checked)}
+                    className="rounded border-[var(--dx-border)]"
+                  />
+                  <span>Also reactivate expired trials</span>
+                </label>
+                <Button type="submit" size="sm" variant="outline" disabled={trialSaving}>
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  <span>Increase Trial Days</span>
+                </Button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {plans.map((p) => (
@@ -336,9 +467,9 @@ export default function SubscriptionsPage() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
-                          onClick={() => extendSub(sub.id)}
+                          onClick={() => extendSub(sub)}
                           className="rounded p-1.5 text-[var(--dx-text-secondary)] hover:bg-[var(--dx-hover)] hover:text-[var(--dx-lime-text)] cursor-pointer"
-                          title="Extend subscription"
+                          title={sub.status === "free_trial" || sub.amountInPaise === 0 ? "Increase trial days" : "Extend subscription"}
                         >
                           <CalendarPlus className="h-3.5 w-3.5" />
                         </button>

@@ -95,7 +95,7 @@ async function seed() {
       durationDays: 30,
       priceInPaise: 2900, // ₹29.00
       currency: "INR",
-      trialDays: 7,
+      trialDays: 14,
       features: [
         "Offline-first POS & GST billing on Android",
         "Barcode scanning & local inventory control",

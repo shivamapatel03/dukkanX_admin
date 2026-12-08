@@ -64,6 +64,13 @@
       "when": 1796306185200,
       "tag": "0008_bright_kree",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796738489871,
+      "tag": "0009_awesome_silver_fox",
+      "breakpoints": true
     }
   ]
 }

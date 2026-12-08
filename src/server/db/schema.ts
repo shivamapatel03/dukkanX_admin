@@ -1049,6 +1049,89 @@ export const promotionalBanners = pgTable(
 );
 
 // ==========================================
+// 16B. Public Website (dukkanweb) Announcements & App Updates
+// ==========================================
+
+export const websiteAnnouncementSettings = pgTable(
+  "website_announcement_settings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    settingKey: varchar("setting_key", { length: 64 }).notNull().unique(),
+    pageTitle: varchar("page_title", { length: 160 })
+      .notNull()
+      .default("DukaanX App Updates & Announcements"),
+    pageSubtitle: text("page_subtitle")
+      .notNull()
+      .default(
+        "Follow the latest DukaanX app builds, feature drops, and release announcements directly from the team.",
+      ),
+    testAppCtaLabel: varchar("test_app_cta_label", { length: 64 })
+      .notNull()
+      .default("Download Test Build"),
+    testAppUrl: text("test_app_url").notNull().default(""),
+    testBuildVersion: varchar("test_build_version", { length: 64 })
+      .notNull()
+      .default("v1.0.0 Beta"),
+    popupEnabled: boolean("popup_enabled").notNull().default(true),
+    popupBadge: varchar("popup_badge", { length: 48 })
+      .notNull()
+      .default("App Update"),
+    popupTitle: varchar("popup_title", { length: 160 })
+      .notNull()
+      .default("DukaanX Latest Update Available"),
+    popupMessage: text("popup_message")
+      .notNull()
+      .default("Explore the newest billing, Khata, and subscription updates on our announcements page."),
+    popupCtaText: varchar("popup_cta_text", { length: 48 })
+      .notNull()
+      .default("View Updates"),
+    updatedByAdminId: uuid("updated_by_admin_id").references(() => adminUsers.id),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+);
+
+export const websiteAnnouncements = pgTable(
+  "website_announcements",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    badge: varchar("badge", { length: 48 }).notNull().default("App Update"),
+    version: varchar("version", { length: 48 }).notNull().default(""),
+    title: varchar("title", { length: 200 }).notNull(),
+    summary: text("summary").notNull(),
+    actionLabel: varchar("action_label", { length: 64 }).notNull().default(""),
+    actionUrl: text("action_url").notNull().default(""),
+    isPinned: boolean("is_pinned").notNull().default(false),
+    showInPopup: boolean("show_in_popup").notNull().default(false),
+    isPublished: boolean("is_published").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    publishedAt: timestamp("published_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    createdByAdminId: uuid("created_by_admin_id").references(() => adminUsers.id),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("website_announcements_pub_idx").on(
+      table.isPublished,
+      table.isPinned,
+      table.sortOrder,
+    ),
+    index("website_announcements_popup_idx").on(table.showInPopup, table.isPublished),
+  ],
+);
+
+// ==========================================
 // 17-21. Synced Retail POS & Cloud Snapshot Tables
 // ==========================================
 
@@ -1272,6 +1355,7 @@ export const shopCategories = pgTable(
     ),
   ],
 );
+`1`;
 
 export const shopStockLogs = pgTable(
   "shop_stock_logs",

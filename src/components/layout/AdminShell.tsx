@@ -20,6 +20,7 @@ import {
   X,
   Search,
   BookOpen,
+  Megaphone,
   UserCheck,
   Image as ImageIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { href: "/payments", label: "Payments", icon: ReceiptIndianRupee, perm: "payments.read" },
   { href: "/banners", label: "App Banners", icon: ImageIcon, perm: "banners.read" },
   { href: "/notifications", label: "Notifications", icon: Bell, perm: "notifications.read" },
+  { href: "/announcements", label: "Web Updates", icon: Megaphone, perm: "notifications.read" },
   { href: "/devices", label: "Devices", icon: Smartphone, perm: "devices.read" },
   { href: "/support", label: "Support", icon: LifeBuoy, perm: "support.read" },
   { href: "/coupons", label: "Offers & Coupons", icon: Tag, perm: "coupons.read" },

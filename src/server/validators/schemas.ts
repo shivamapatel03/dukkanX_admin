@@ -221,6 +221,39 @@ export const adminSettingsUpdateSchema = z.object({
     .optional(),
 });
 
+// ==========================================
+// Admin Public Website Announcements (dukkanweb)
+// ==========================================
+
+export const adminWebsiteAnnouncementSettingsSchema = z.object({
+  pageTitle: z.string().trim().min(2).max(160).optional(),
+  pageSubtitle: z.string().trim().max(1000).optional(),
+  testAppCtaLabel: z.string().trim().min(1).max(64).optional(),
+  testAppUrl: z.string().trim().max(1000).optional(),
+  testBuildVersion: z.string().trim().max(64).optional(),
+  popupEnabled: z.boolean().optional(),
+  popupBadge: z.string().trim().max(48).optional(),
+  popupTitle: z.string().trim().min(2).max(160).optional(),
+  popupMessage: z.string().trim().max(1000).optional(),
+  popupCtaText: z.string().trim().max(48).optional(),
+});
+
+export const adminWebsiteAnnouncementCreateSchema = z.object({
+  badge: z.string().trim().min(1).max(48).default("App Update"),
+  version: z.string().trim().max(48).default(""),
+  title: z.string().trim().min(2).max(200),
+  summary: z.string().trim().min(2).max(4000),
+  actionLabel: z.string().trim().max(64).default(""),
+  actionUrl: z.string().trim().max(1000).default(""),
+  isPinned: z.boolean().default(false),
+  showInPopup: z.boolean().default(false),
+  isPublished: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(10000).default(0),
+});
+
+export const adminWebsiteAnnouncementUpdateSchema =
+  adminWebsiteAnnouncementCreateSchema.partial();
+
 export const adminCreateUserSchema = z.object({
   email: z.string().email().max(255),
   fullName: z.string().min(2).max(160),

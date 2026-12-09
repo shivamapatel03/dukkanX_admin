@@ -156,9 +156,15 @@ export function verifyHmacSha256Signature(
   expectedSignature: string,
   secret: string
 ): boolean {
-  const computed = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  const normalizedSecret = secret.trim();
+  const normalizedSignature = expectedSignature.trim().toLowerCase();
+  if (!normalizedSecret || !normalizedSignature) return false;
+  const computed = crypto
+    .createHmac("sha256", normalizedSecret)
+    .update(payload)
+    .digest("hex");
   const a = Buffer.from(computed, "utf8");
-  const b = Buffer.from(expectedSignature, "utf8");
+  const b = Buffer.from(normalizedSignature, "utf8");
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }

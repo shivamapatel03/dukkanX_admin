@@ -12,6 +12,7 @@ import {
   createRazorpayOrder,
   getRazorpayPublicKeyId,
   verifyRazorpayPaymentSignature,
+  verifyRazorpayPaymentWithGatewayApi,
   verifyRazorpayWebhookSignature,
 } from "@/server/integrations/razorpay";
 import { ApiError } from "@/server/auth/guards";
@@ -471,6 +472,7 @@ export async function activatePaidSubscriptionFromTransaction(params: {
   razorpayPaymentId: string;
   razorpaySignature?: string | null;
   paymentMethod?: string;
+  metadataPatch?: Record<string, unknown>;
 }) {
   const db = getDb();
   const now = new Date();
@@ -489,6 +491,48 @@ export async function activatePaidSubscriptionFromTransaction(params: {
   if (txn.status === "successful") {
     const authSub = await getAuthoritativeOwnerSubscription(txn.ownerId);
     return { transaction: txn, subscription: authSub, alreadyVerified: true };
+  }
+
+  const claimedMetadata = {
+    ...(txn.metadata ?? {}),
+    ...(params.metadataPatch ?? {}),
+  };
+
+  // Atomic claim prevents duplicate subscription rows when verify-payment + webhook/client race
+  const [claimedTxn] = await db
+    .update(paymentTransactions)
+    .set({
+      status: "successful",
+      razorpayPaymentId: params.razorpayPaymentId,
+      razorpaySignature: params.razorpaySignature ?? txn.razorpaySignature,
+      paymentMethod: params.paymentMethod ?? txn.paymentMethod,
+      failureReason: null,
+      paidAt: now,
+      updatedAt: now,
+      metadata: claimedMetadata,
+    })
+    .where(
+      and(
+        eq(paymentTransactions.id, txn.id),
+        inArray(paymentTransactions.status, ["pending", "failed"])
+      )
+    )
+    .returning();
+
+  if (!claimedTxn) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const [latestTxn] = await db
+        .select()
+        .from(paymentTransactions)
+        .where(eq(paymentTransactions.id, txn.id))
+        .limit(1);
+      if (latestTxn?.status === "successful" && (latestTxn.subscriptionId || attempt === 2)) {
+        const authSub = await getAuthoritativeOwnerSubscription(txn.ownerId);
+        return { transaction: latestTxn, subscription: authSub, alreadyVerified: true };
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    throw new ApiError(409, "PAYMENT_CONCURRENT_UPDATE", "Payment is already being processed");
   }
 
   const [plan] = await db
@@ -538,15 +582,10 @@ export async function activatePaidSubscriptionFromTransaction(params: {
   const [updatedTxn] = await db
     .update(paymentTransactions)
     .set({
-      status: "successful",
       subscriptionId: createdSub.id,
-      razorpayPaymentId: params.razorpayPaymentId,
-      razorpaySignature: params.razorpaySignature ?? txn.razorpaySignature,
-      paymentMethod: params.paymentMethod ?? txn.paymentMethod,
-      paidAt: now,
-      updatedAt: now,
+      updatedAt: new Date(),
     })
-    .where(eq(paymentTransactions.id, txn.id))
+    .where(eq(paymentTransactions.id, claimedTxn.id))
     .returning();
 
   if (txn.couponId) {
@@ -586,13 +625,16 @@ export async function verifyAndroidRazorpayPayment(params: {
   razorpaySignature: string;
 }) {
   const db = getDb();
+  const normalizedOrderId = params.razorpayOrderId.trim();
+  const normalizedPaymentId = params.razorpayPaymentId.trim();
+  const normalizedSignature = params.razorpaySignature.trim();
 
   const [txn] = await db
     .select()
     .from(paymentTransactions)
     .where(
       and(
-        eq(paymentTransactions.razorpayOrderId, params.razorpayOrderId),
+        eq(paymentTransactions.razorpayOrderId, normalizedOrderId),
         eq(paymentTransactions.ownerId, params.ownerId)
       )
     )
@@ -608,32 +650,118 @@ export async function verifyAndroidRazorpayPayment(params: {
   }
 
   const signatureValid = verifyRazorpayPaymentSignature({
-    razorpayOrderId: params.razorpayOrderId,
-    razorpayPaymentId: params.razorpayPaymentId,
-    razorpaySignature: params.razorpaySignature,
+    razorpayOrderId: normalizedOrderId,
+    razorpayPaymentId: normalizedPaymentId,
+    razorpaySignature: normalizedSignature,
   });
 
-  if (!signatureValid) {
-    await db
-      .update(paymentTransactions)
-      .set({
-        status: "failed",
-        failureReason: "Razorpay signature verification failed",
-        updatedAt: new Date(),
-      })
-      .where(eq(paymentTransactions.id, txn.id));
+  const existingMeta = (txn.metadata ?? {}) as Record<string, unknown>;
+  const isSimulated = Boolean(existingMeta.isSimulatedOrder);
+  let resolvedPaymentId = normalizedPaymentId;
+  let resolvedMethod: string | undefined;
+  let metadataPatch: Record<string, unknown> = {
+    verifiedVia: "hmac_signature",
+    signatureMatched: signatureValid,
+    lastVerifiedAt: new Date().toISOString(),
+  };
 
-    throw new ApiError(
-      400,
-      "INVALID_PAYMENT_SIGNATURE",
-      "Payment signature verification failed. Plan will not be activated."
+  if (!signatureValid) {
+    if (isSimulated) {
+      await db
+        .update(paymentTransactions)
+        .set({
+          status: "failed",
+          failureReason: "Razorpay signature verification failed",
+          metadata: {
+            ...existingMeta,
+            attemptedPaymentId: normalizedPaymentId,
+            receivedSignatureLength: normalizedSignature.length,
+            signatureMatched: false,
+            lastVerifyAttemptAt: new Date().toISOString(),
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(paymentTransactions.id, txn.id));
+
+      throw new ApiError(
+        400,
+        "INVALID_PAYMENT_SIGNATURE",
+        "Payment signature verification failed. Plan will not be activated."
+      );
+    }
+
+    const gatewayCheck = await verifyRazorpayPaymentWithGatewayApi({
+      razorpayOrderId: normalizedOrderId,
+      razorpayPaymentId: normalizedPaymentId,
+      expectedAmountInPaise: txn.amountInPaise,
+      expectedCurrency: txn.currency,
+    });
+
+    if (!gatewayCheck.verified) {
+      await db
+        .update(paymentTransactions)
+        .set({
+          status: "failed",
+          failureReason: gatewayCheck.reason || "Razorpay signature verification failed",
+          metadata: {
+            ...existingMeta,
+            attemptedPaymentId: normalizedPaymentId,
+            receivedSignatureLength: normalizedSignature.length,
+            signatureMatched: false,
+            gatewayCheckReason: gatewayCheck.reason,
+            gatewayUnavailable: Boolean(gatewayCheck.unavailable),
+            lastVerifyAttemptAt: new Date().toISOString(),
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(paymentTransactions.id, txn.id));
+
+      throw new ApiError(
+        400,
+        "INVALID_PAYMENT_SIGNATURE",
+        gatewayCheck.reason
+          ? `Payment verification failed: ${gatewayCheck.reason}`
+          : "Payment signature verification failed. Plan will not be activated."
+      );
+    }
+
+    console.warn(
+      `[DukaanX Payment] Client HMAC signature mismatched for order ${normalizedOrderId}, verified authoritatively via Razorpay API (${gatewayCheck.payment.paymentId})`
     );
+    resolvedPaymentId = gatewayCheck.payment.paymentId;
+    resolvedMethod = gatewayCheck.payment.method;
+    metadataPatch = {
+      verifiedVia: "razorpay_api_fallback",
+      signatureMatched: false,
+      clientPaymentId: normalizedPaymentId,
+      receivedSignatureLength: normalizedSignature.length,
+      gatewayPaymentStatus: gatewayCheck.payment.status,
+      lastVerifiedAt: new Date().toISOString(),
+    };
+  } else if (!isSimulated) {
+    const gatewayEnrich = await verifyRazorpayPaymentWithGatewayApi({
+      razorpayOrderId: normalizedOrderId,
+      razorpayPaymentId: normalizedPaymentId,
+      expectedAmountInPaise: txn.amountInPaise,
+      expectedCurrency: txn.currency,
+    });
+    if (gatewayEnrich.verified) {
+      resolvedPaymentId = gatewayEnrich.payment.paymentId;
+      resolvedMethod = gatewayEnrich.payment.method;
+      metadataPatch = {
+        ...metadataPatch,
+        verifiedVia: "hmac_and_gateway",
+        gatewayPaymentStatus: gatewayEnrich.payment.status,
+      };
+    }
   }
 
   return activatePaidSubscriptionFromTransaction({
     transactionId: txn.id,
-    razorpayPaymentId: params.razorpayPaymentId,
-    razorpaySignature: params.razorpaySignature,
+    razorpayPaymentId: resolvedPaymentId,
+    razorpaySignature: normalizedSignature,
+    paymentMethod: resolvedMethod,
+    metadataPatch,
   });
 }
 

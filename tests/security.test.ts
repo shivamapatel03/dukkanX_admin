@@ -22,6 +22,10 @@ import * as schema from "@/server/db/schema";
 import { buildOpenApiSpec } from "@/server/openapi/spec";
 import { getOtpConfigStatus } from "@/server/integrations/otp";
 import { getEmailConfigStatus } from "@/server/integrations/email";
+import {
+  sanitizeRazorpayCredential,
+  verifyRazorpayPaymentSignature,
+} from "@/server/integrations/razorpay";
 import { normalizePhoneNumber } from "@/server/integrations/twilio";
 import { maskEmailAddress } from "@/lib/utils";
 import {
@@ -93,10 +97,30 @@ describe("DukaanX Security & RBAC", () => {
       .digest("hex");
 
     expect(verifyHmacSha256Signature(payload, sig, secret)).toBe(true);
+    expect(verifyHmacSha256Signature(payload, `  ${sig.toUpperCase()}  `, secret)).toBe(true);
     expect(verifyHmacSha256Signature(payload, "tampered", secret)).toBe(false);
     expect(
       verifyHmacSha256Signature("order_ABC123|pay_OTHER", sig, secret),
     ).toBe(false);
+
+    expect(sanitizeRazorpayCredential(' "my_secret_123\\n" ')).toBe("my_secret_123");
+    const prevSecret = process.env.RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_SECRET = `"${secret}\\n"`;
+    try {
+      expect(
+        verifyRazorpayPaymentSignature({
+          razorpayOrderId: " order_ABC123 ",
+          razorpayPaymentId: " pay_XYZ789 ",
+          razorpaySignature: ` ${sig.toUpperCase()} `,
+        })
+      ).toBe(true);
+    } finally {
+      if (prevSecret === undefined) {
+        delete process.env.RAZORPAY_KEY_SECRET;
+      } else {
+        process.env.RAZORPAY_KEY_SECRET = prevSecret;
+      }
+    }
   });
 
   it("enforces role-based permissions strictly across the 4 admin roles", () => {
